@@ -194,7 +194,7 @@
           </button>
         </section>
 
-        <!-- VLC Path -->
+        <!-- VLC Media Player & Playback Options -->
         <section class="settings-section">
           <h3 class="settings-section-title">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="var(--accent)" stroke="none">
@@ -202,12 +202,69 @@
             </svg>
             VLC Media Player
           </h3>
-          <div class="vlc-path-row">
+          <div class="vlc-path-row mb-3">
             <div class="vlc-path-status" id="vlc-path-status">
               <span class="vlc-status-dot" id="vlc-status-dot"></span>
               <span id="vlc-path-text" class="vlc-path-text">Detecting...</span>
             </div>
             <button id="vlc-path-browse" class="btn btn-outline btn-sm">Browse</button>
+          </div>
+
+          <div class="settings-row">
+            <div class="settings-row-text">
+              <span class="settings-row-label">Launch in Fullscreen</span>
+              <span class="settings-row-sublabel">Start VLC directly in full screen mode (--fullscreen)</span>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="setting-vlc-fullscreen" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+        </section>
+
+        <!-- Library & Filtering Preferences -->
+        <section class="settings-section">
+          <h3 class="settings-section-title">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
+            </svg>
+            Library & Filtering
+          </h3>
+
+          <div class="settings-row">
+            <div class="settings-row-text">
+              <span class="settings-row-label">Minimum File Size</span>
+              <span class="settings-row-sublabel">Ignore small clips, sample files, or previews</span>
+            </div>
+            <select id="setting-min-size" class="settings-select">
+              <option value="0">All Sizes</option>
+              <option value="5">Above 5 MB</option>
+              <option value="10">Above 10 MB</option>
+              <option value="50">Above 50 MB</option>
+              <option value="100">Above 100 MB</option>
+            </select>
+          </div>
+
+          <div class="settings-row">
+            <div class="settings-row-text">
+              <span class="settings-row-label">Default View</span>
+              <span class="settings-row-sublabel">Startup layout for video cards</span>
+            </div>
+            <div class="segmented-group">
+              <button id="view-pref-grid" class="segmented-btn active" data-view="grid">Grid</button>
+              <button id="view-pref-list" class="segmented-btn" data-view="list">List</button>
+            </div>
+          </div>
+
+          <div class="settings-row">
+            <div class="settings-row-text">
+              <span class="settings-row-label">Display Density</span>
+              <span class="settings-row-sublabel">Compact grid or comfortable cards</span>
+            </div>
+            <div class="segmented-group">
+              <button id="density-comfortable" class="segmented-btn active" data-density="comfortable">Comfortable</button>
+              <button id="density-compact" class="segmented-btn" data-density="compact">Compact</button>
+            </div>
           </div>
         </section>
 
@@ -223,11 +280,55 @@
             Appearance
           </h3>
           <div class="theme-toggle-row">
-            <span class="theme-label">Theme</span>
+            <span class="theme-label">Interface Theme</span>
             <div class="theme-switcher">
               <button id="theme-dark" class="btn btn-theme active">Dark</button>
               <button id="theme-light" class="btn btn-theme">Light</button>
             </div>
+          </div>
+        </section>
+
+        <!-- Storage & Data Management -->
+        <section class="settings-section">
+          <h3 class="settings-section-title">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <ellipse cx="12" cy="5" rx="9" ry="3"/>
+              <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
+              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+            </svg>
+            Library Storage
+          </h3>
+          <div class="stats-card">
+            <div class="stats-item">
+              <span class="stats-val" id="stats-video-count">0</span>
+              <span class="stats-label">Videos</span>
+            </div>
+            <div class="stats-divider"></div>
+            <div class="stats-item">
+              <span class="stats-val" id="stats-total-size">0 GB</span>
+              <span class="stats-label">Total Size</span>
+            </div>
+          </div>
+
+          <div class="settings-actions-stack">
+            <button id="rescan-settings-btn" class="btn btn-outline btn-block mb-2">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+              </svg>
+              Rescan All Folders
+            </button>
+            <button id="clear-cache-btn" class="btn btn-outline btn-danger btn-block">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="3 6 5 6 21 6"/>
+                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+              </svg>
+              Clear Library Cache
+            </button>
+          </div>
+
+          <div class="about-card">
+            <span class="about-title">VLC Media Library</span>
+            <span class="about-version">v1.0.0 • Companion App for VLC</span>
           </div>
         </section>
       </div>

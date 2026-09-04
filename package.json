@@ -4,6 +4,8 @@
   "private": true,
   "description": "A clean video library that launches VLC for playback",
   "scripts": {
+    "dev": "node ./scripts/dev.js",
+    "build": "node ./scripts/build.js",
     "tauri": "tauri"
   },
   "devDependencies": {
