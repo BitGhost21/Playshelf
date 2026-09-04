@@ -18,13 +18,18 @@ import {
   applyDensity
 } from './settings.js';
 
-const { invoke } = window.__TAURI__.core;
-const { open: openShellUrl } = window.__TAURI__.shell;
+const getInvoke = () => window.__TAURI__?.core?.invoke;
+async function invoke(cmd, args) {
+  const fn = getInvoke();
+  if (!fn) throw new Error(`Tauri IPC not available for ${cmd}`);
+  return fn(cmd, args);
+}
 
 // ---- Toast Notifications ----
 
 function showToast(message, type = 'info') {
   const container = document.getElementById('toast-container');
+  if (!container) return;
   const toast = document.createElement('div');
   toast.className = `toast toast-${type}`;
 
@@ -56,6 +61,7 @@ let bannerDismissed = false;
 
 function updateVlcBanner() {
   const banner = document.getElementById('vlc-banner');
+  if (!banner) return;
   const settings = getSettings();
   vlcPath = settings.vlc_path;
 
@@ -68,30 +74,25 @@ function updateVlcBanner() {
 
 function initVlcBanner() {
   // Dismiss button
-  document.getElementById('vlc-banner-dismiss').addEventListener('click', () => {
+  document.getElementById('vlc-banner-dismiss')?.addEventListener('click', () => {
     bannerDismissed = true;
-    document.getElementById('vlc-banner').classList.add('hidden');
+    document.getElementById('vlc-banner')?.classList.add('hidden');
   });
 
   // Download link — opens VLC website
-  document.getElementById('vlc-download-link').addEventListener('click', async (e) => {
+  document.getElementById('vlc-download-link')?.addEventListener('click', async (e) => {
     e.preventDefault();
     try {
-      await openShellUrl('https://www.videolan.org/vlc/');
+      await invoke('open_external_url', { url: 'https://www.videolan.org/vlc/' });
     } catch (err) {
       window.open('https://www.videolan.org/vlc/', '_blank');
     }
   });
 
   // Browse for VLC button
-  document.getElementById('vlc-browse-btn').addEventListener('click', async () => {
-    const { open } = window.__TAURI__.dialog;
+  document.getElementById('vlc-browse-btn')?.addEventListener('click', async () => {
     try {
-      const selected = await open({
-        multiple: false,
-        title: 'Locate VLC media player executable',
-        filters: [{ name: 'Executable', extensions: ['exe', 'app', ''] }]
-      });
+      const selected = await invoke('pick_vlc_binary');
       if (selected) {
         await setVlcPath(selected);
         updateVlcBanner();
@@ -227,10 +228,24 @@ function initViewToggle() {
 
 async function rescanFolders() {
   const settings = getSettings();
-  const folders = settings.watched_folders || [];
+  let folders = settings.watched_folders || [];
+
+  // If no folders are stored yet, auto-detect drives and media locations
+  if (folders.length === 0) {
+    try {
+      const locations = await invoke('get_auto_scan_locations');
+      if (locations && locations.length > 0) {
+        folders = locations;
+        await setWatchedFolders(locations);
+        await markInitialScanDone();
+      }
+    } catch (e) {
+      console.warn('Auto-detect locations failed:', e);
+    }
+  }
 
   if (folders.length === 0) {
-    showToast('No folders to scan. Add folders in Settings first.', 'info');
+    showToast('No media locations detected to scan.', 'error');
     return;
   }
 
@@ -328,7 +343,9 @@ function checkInitialPermission() {
 
 // ---- App Init ----
 
-document.addEventListener('DOMContentLoaded', async () => {
+async function initApp() {
+  console.log('Initializing VLC Media Library UI...');
+
   // Initialize settings (loads from disk, applies theme, density)
   await initSettings({
     onChanged: (updated) => {
@@ -366,8 +383,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.getElementById('view-grid')?.classList.remove('active');
   }
 
-  // Rescan button
-  document.getElementById('rescan-btn').addEventListener('click', rescanFolders);
+  // Rescan & Empty-state scan buttons
+  document.getElementById('rescan-btn')?.addEventListener('click', rescanFolders);
+  document.getElementById('empty-scan-btn')?.addEventListener('click', autoDetectAndScanAll);
 
   // Load cached library
   try {
@@ -398,4 +416,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   // Check if first-time storage permission modal should show
   checkInitialPermission();
-});
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', initApp);
+} else {
+  initApp();
+}

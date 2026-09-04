@@ -78,6 +78,21 @@ pub fn load_settings(app: AppHandle) -> Result<Settings, String> {
     persistence::load_settings(&app)
 }
 
+/// Open a file dialog to pick the VLC executable.
+#[tauri::command]
+pub fn pick_vlc_binary(app: AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_dialog::DialogExt;
+    let file = app.dialog().file().blocking_pick_file();
+    Ok(file.map(|p| p.to_string()))
+}
+
+/// Open an external URL in the default browser.
+#[tauri::command]
+pub fn open_external_url(app: AppHandle, url: String) -> Result<(), String> {
+    use tauri_plugin_shell::ShellExt;
+    app.shell().open(url, None).map_err(|e| e.to_string())
+}
+
 /// Save app settings to disk.
 #[tauri::command]
 pub fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {

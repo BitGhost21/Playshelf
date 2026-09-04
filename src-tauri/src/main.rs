@@ -46,6 +46,8 @@ fn main() {
             commands::clear_library,
             commands::load_settings,
             commands::save_settings,
+            commands::pick_vlc_binary,
+            commands::open_external_url,
         ])
         .run(tauri::generate_context!())
         .expect("error while running VLC Media Library");

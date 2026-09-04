@@ -8,8 +8,12 @@
  * library filters (recursive, min size), appearance, and cache management.
  */
 
-const { invoke } = window.__TAURI__.core;
-const { open } = window.__TAURI__.dialog;
+const getInvoke = () => window.__TAURI__?.core?.invoke;
+async function invoke(cmd, args) {
+  const fn = getInvoke();
+  if (!fn) throw new Error(`Tauri IPC not available for ${cmd}`);
+  return fn(cmd, args);
+}
 
 let settings = {
   watched_folders: [],
@@ -59,7 +63,6 @@ export async function initSettings(opts = {}) {
 
   // Render initial states
   syncControlsToState();
-  renderFolders();
   await updateVlcStatus();
 }
 
@@ -85,7 +88,6 @@ export async function setVlcPath(path) {
 export async function setWatchedFolders(folders) {
   settings.watched_folders = folders || [];
   await saveSettings();
-  renderFolders();
 }
 
 /**
@@ -146,16 +148,6 @@ function bindEvents() {
     if (e.target === e.currentTarget) closeSettings();
   });
 
-  // Auto-detect all drives & folders
-  document.getElementById('auto-detect-all-btn')?.addEventListener('click', () => {
-    if (onAutoDetectRequested) {
-      onAutoDetectRequested();
-    }
-  });
-
-  // Add folder
-  document.getElementById('add-folder-btn')?.addEventListener('click', addFolder);
-
   // VLC browse
   document.getElementById('vlc-path-browse')?.addEventListener('click', browseVlc);
 
@@ -191,7 +183,7 @@ function bindEvents() {
 
   // Clear cache button
   document.getElementById('clear-cache-btn')?.addEventListener('click', async () => {
-    if (confirm('Clear the cached library? You can rescan your folders anytime.')) {
+    if (confirm('Clear the cached library? You can rescan your storage anytime.')) {
       try {
         await invoke('clear_library');
         if (onClearCacheRequested) {
@@ -210,7 +202,6 @@ function bindEvents() {
 function openSettings() {
   document.getElementById('settings-overlay').classList.remove('hidden');
   syncControlsToState();
-  renderFolders();
   updateVlcStatus();
 }
 
@@ -222,87 +213,11 @@ function closeSettings() {
 }
 
 /**
- * Render the watched folders list.
- */
-function renderFolders() {
-  const list = document.getElementById('folders-list');
-  if (!list) return;
-
-  if (!settings.watched_folders || settings.watched_folders.length === 0) {
-    list.innerHTML = '<div class="folders-empty">No folders added yet. Add a folder to scan for videos.</div>';
-    return;
-  }
-
-  list.innerHTML = settings.watched_folders.map((folder, i) => `
-    <div class="folder-item" data-index="${i}">
-      <svg class="folder-item-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>
-      </svg>
-      <span class="folder-item-path" title="${escapeAttr(folder)}">${escapeHtml(folder)}</span>
-      <button class="btn btn-danger-ghost folder-item-remove" data-index="${i}" title="Remove folder" aria-label="Remove folder">
-        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
-        </svg>
-      </button>
-    </div>
-  `).join('');
-
-  // Bind remove buttons
-  list.querySelectorAll('.folder-item-remove').forEach(btn => {
-    btn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const idx = parseInt(btn.dataset.index, 10);
-      removeFolder(idx);
-    });
-  });
-}
-
-/**
- * Add a folder via the system folder picker dialog.
- */
-async function addFolder() {
-  try {
-    const selected = await open({
-      directory: true,
-      multiple: false,
-      title: 'Select a folder to watch for videos',
-    });
-
-    if (selected) {
-      if (!settings.watched_folders.includes(selected)) {
-        settings.watched_folders.push(selected);
-        await saveSettings();
-        renderFolders();
-      }
-    }
-  } catch (e) {
-    console.error('Error picking folder:', e);
-  }
-}
-
-/**
- * Remove a folder by index.
- */
-async function removeFolder(index) {
-  settings.watched_folders.splice(index, 1);
-  await saveSettings();
-  renderFolders();
-}
-
-/**
- * Browse for VLC manually.
+ * Browse for VLC manually using native file picker.
  */
 async function browseVlc() {
   try {
-    const selected = await open({
-      multiple: false,
-      title: 'Locate VLC media player executable',
-      filters: [{
-        name: 'Executable',
-        extensions: ['exe', 'app', '']
-      }]
-    });
-
+    const selected = await invoke('pick_vlc_binary');
     if (selected) {
       settings.vlc_path = selected;
       await saveSettings();

@@ -1151,6 +1151,9 @@ body {
 }
 .btn-danger:hover {
   background: rgba(229, 72, 77, 0.15) !important;
+  border-color: var(--danger) !important;
+}
+
 /* ---------- Modal Overlay & Permission Card ---------- */
 .modal-overlay {
   position: fixed;
