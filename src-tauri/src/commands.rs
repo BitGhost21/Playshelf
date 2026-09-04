@@ -31,6 +31,12 @@ pub fn get_default_folders() -> Vec<String> {
     platform::get_default_video_folders()
 }
 
+/// Get all auto-detected storage locations across the PC (user media folders + drives).
+#[tauri::command]
+pub fn get_auto_scan_locations() -> Vec<String> {
+    platform::get_auto_scan_locations()
+}
+
 /// Auto-detect VLC's install path on the current OS.
 /// Returns the path string if found, null otherwise.
 #[tauri::command]

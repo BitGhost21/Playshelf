@@ -33,6 +33,24 @@ const VIDEO_EXTENSIONS: &[&str] = &[
     ".mp4", ".mkv", ".avi", ".mov", ".webm", ".flv", ".wmv",
 ];
 
+/// Directories to skip when scanning (system, hidden, dependencies, and trash folders)
+const IGNORED_DIRECTORIES: &[&str] = &[
+    "$recycle.bin",
+    "system volume information",
+    "windows",
+    "program files",
+    "program files (x86)",
+    "programdata",
+    "appdata",
+    "node_modules",
+    ".git",
+    ".vscode",
+    "recovery",
+    "msocache",
+    "perflogs",
+    ".cache",
+];
+
 /// Scan the given folders for video files with configurable recursive depth and min size.
 /// Skips inaccessible directories gracefully.
 pub fn scan_folders(folders: &[String], recursive: bool, min_size_mb: u64) -> Vec<VideoFile> {
@@ -50,7 +68,19 @@ pub fn scan_folders(folders: &[String], recursive: bool, min_size_mb: u64) -> Ve
             walker = walker.max_depth(1);
         }
 
-        for entry in walker.into_iter().filter_map(|e| e.ok()) {
+        for entry in walker
+            .into_iter()
+            .filter_entry(|e| {
+                if e.file_type().is_dir() {
+                    let name = e.file_name().to_string_lossy().to_lowercase();
+                    if name.starts_with('.') || IGNORED_DIRECTORIES.contains(&name.as_str()) {
+                        return false;
+                    }
+                }
+                true
+            })
+            .filter_map(|e| e.ok())
+        {
             let path = entry.path();
 
             // Skip directories

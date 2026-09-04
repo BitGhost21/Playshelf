@@ -26,6 +26,7 @@ let settings = {
 let onSettingsChanged = null;
 let onRescanRequested = null;
 let onClearCacheRequested = null;
+let onAutoDetectRequested = null;
 
 /**
  * Initialize the settings module.
@@ -33,11 +34,13 @@ let onClearCacheRequested = null;
  * @param {Function} opts.onChanged - Callback when settings change (receives settings object)
  * @param {Function} opts.onRescan - Callback when user clicks Rescan in settings
  * @param {Function} opts.onClearCache - Callback when user clicks Clear Cache in settings
+ * @param {Function} opts.onAutoDetect - Callback when user clicks Auto-Detect All
  */
 export async function initSettings(opts = {}) {
   onSettingsChanged = opts.onChanged || null;
   onRescanRequested = opts.onRescan || null;
   onClearCacheRequested = opts.onClearCache || null;
+  onAutoDetectRequested = opts.onAutoDetect || null;
 
   // Load saved settings
   try {
@@ -74,6 +77,23 @@ export async function setVlcPath(path) {
   settings.vlc_path = path;
   await saveSettings();
   await updateVlcStatus();
+}
+
+/**
+ * Update watched folders in settings.
+ */
+export async function setWatchedFolders(folders) {
+  settings.watched_folders = folders || [];
+  await saveSettings();
+  renderFolders();
+}
+
+/**
+ * Mark that the user has completed or dismissed the initial scan prompt.
+ */
+export async function markInitialScanDone() {
+  settings.has_completed_initial_scan = true;
+  await saveSettings();
 }
 
 /**
@@ -124,6 +144,13 @@ function bindEvents() {
   document.getElementById('settings-close')?.addEventListener('click', closeSettings);
   document.getElementById('settings-overlay')?.addEventListener('click', (e) => {
     if (e.target === e.currentTarget) closeSettings();
+  });
+
+  // Auto-detect all drives & folders
+  document.getElementById('auto-detect-all-btn')?.addEventListener('click', () => {
+    if (onAutoDetectRequested) {
+      onAutoDetectRequested();
+    }
   });
 
   // Add folder

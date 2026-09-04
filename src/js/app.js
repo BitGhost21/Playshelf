@@ -8,7 +8,15 @@
  */
 
 import { setVideos, getVideos, applyFilterAndSort, setSort, getSort, setView, showLoading } from './library.js';
-import { initSettings, getSettings, setVlcPath, updateLibraryStats, applyDensity } from './settings.js';
+import {
+  initSettings,
+  getSettings,
+  setVlcPath,
+  setWatchedFolders,
+  markInitialScanDone,
+  updateLibraryStats,
+  applyDensity
+} from './settings.js';
 
 const { invoke } = window.__TAURI__.core;
 const { open: openShellUrl } = window.__TAURI__.shell;
@@ -271,6 +279,53 @@ function initCardClicks() {
   });
 }
 
+// ---- Auto-Detect Storage & Permission Modal ----
+
+async function autoDetectAndScanAll() {
+  showToast('Detecting drives and media folders...', 'info');
+  try {
+    const locations = await invoke('get_auto_scan_locations');
+    if (locations && locations.length > 0) {
+      await setWatchedFolders(locations);
+      await markInitialScanDone();
+      showToast(`Found ${locations.length} media locations across your PC. Scanning...`, 'info');
+      await rescanFolders();
+    } else {
+      showToast('No media locations detected. Please choose a folder manually.', 'error');
+    }
+  } catch (e) {
+    console.error('Failed to auto-detect locations:', e);
+    showToast(`Failed to detect locations: ${e}`, 'error');
+  }
+}
+
+function initPermissionModal() {
+  const modal = document.getElementById('permission-modal');
+  const grantBtn = document.getElementById('grant-storage-btn');
+  const skipBtn = document.getElementById('skip-storage-btn');
+
+  grantBtn?.addEventListener('click', async () => {
+    modal.classList.add('hidden');
+    await autoDetectAndScanAll();
+  });
+
+  skipBtn?.addEventListener('click', async () => {
+    modal.classList.add('hidden');
+    await markInitialScanDone();
+    document.getElementById('settings-overlay')?.classList.remove('hidden');
+  });
+}
+
+function checkInitialPermission() {
+  const settings = getSettings();
+  const hasFolders = settings.watched_folders && settings.watched_folders.length > 0;
+  // If user hasn't completed/dismissed initial scan prompt and has no watched folders
+  if (!settings.has_completed_initial_scan && !hasFolders) {
+    const modal = document.getElementById('permission-modal');
+    modal?.classList.remove('hidden');
+  }
+}
+
 // ---- App Init ----
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -289,6 +344,9 @@ document.addEventListener('DOMContentLoaded', async () => {
       setVideos([]);
       updateLibraryStats(0, 0);
       showToast('Library cache cleared', 'info');
+    },
+    onAutoDetect: () => {
+      autoDetectAndScanAll();
     }
   });
 
@@ -298,6 +356,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   initSort();
   initViewToggle();
   initCardClicks();
+  initPermissionModal();
 
   // Apply default view mode from settings
   const settings = getSettings();
@@ -336,4 +395,7 @@ document.addEventListener('DOMContentLoaded', async () => {
   }
 
   updateVlcBanner();
+
+  // Check if first-time storage permission modal should show
+  checkInitialPermission();
 });

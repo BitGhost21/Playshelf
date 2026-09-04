@@ -38,6 +38,9 @@ pub struct Settings {
     /// Card density: "comfortable" or "compact"
     #[serde(default = "default_density")]
     pub card_density: String,
+    /// Whether user has completed or dismissed the initial storage scan prompt
+    #[serde(default)]
+    pub has_completed_initial_scan: bool,
 }
 
 fn default_true() -> bool {
@@ -64,6 +67,7 @@ impl Default for Settings {
             min_file_size_mb: 0,
             recursive_scan: true,
             card_density: "comfortable".to_string(),
+            has_completed_initial_scan: false,
         }
     }
 }

@@ -38,6 +38,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             commands::scan_folders,
             commands::get_default_folders,
+            commands::get_auto_scan_locations,
             commands::detect_vlc,
             commands::launch_vlc,
             commands::load_library,

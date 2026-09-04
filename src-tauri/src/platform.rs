@@ -18,7 +18,6 @@ pub fn get_default_video_folders() -> Vec<String> {
         let candidates = if cfg!(target_os = "macos") {
             vec!["Movies", "Downloads"]
         } else {
-            // Windows and Linux both use "Videos" and "Downloads"
             vec!["Videos", "Downloads"]
         };
 
@@ -33,6 +32,72 @@ pub fn get_default_video_folders() -> Vec<String> {
     }
 
     folders
+}
+
+/// Returns all auto-detected storage locations across the PC:
+/// - User media folders on the system drive (Videos, Downloads, Desktop, Movies)
+/// - All additional local storage drives (e.g. D:\, E:\ on Windows, /Volumes/* on macOS, /media/* on Linux)
+pub fn get_auto_scan_locations() -> Vec<String> {
+    let mut locations = Vec::new();
+
+    // 1. User media folders
+    if let Some(home) = dirs::home_dir() {
+        let media_folders = ["Videos", "Downloads", "Desktop", "Movies", "Documents"];
+        for name in &media_folders {
+            let p = home.join(name);
+            if p.exists() && p.is_dir() {
+                if let Some(s) = p.to_str() {
+                    locations.push(s.to_string());
+                }
+            }
+        }
+    }
+
+    // 2. Additional storage drives
+    #[cfg(target_os = "windows")]
+    {
+        for letter in b'D'..=b'Z' {
+            let drive_root = format!("{}:\\", letter as char);
+            let p = std::path::Path::new(&drive_root);
+            if p.exists() && p.is_dir() {
+                locations.push(drive_root);
+            }
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let volumes = std::path::Path::new("/Volumes");
+        if let Ok(entries) = std::fs::read_dir(volumes) {
+            for entry in entries.filter_map(|e| e.ok()) {
+                let p = entry.path();
+                if p.is_dir() {
+                    if let Some(s) = p.to_str() {
+                        locations.push(s.to_string());
+                    }
+                }
+            }
+        }
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        for mount_root in &["/media", "/mnt"] {
+            let p = std::path::Path::new(mount_root);
+            if let Ok(entries) = std::fs::read_dir(p) {
+                for entry in entries.filter_map(|e| e.ok()) {
+                    let path = entry.path();
+                    if path.is_dir() {
+                        if let Some(s) = path.to_str() {
+                            locations.push(s.to_string());
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    locations
 }
 
 /// Attempt to auto-detect VLC's install path on the current platform.

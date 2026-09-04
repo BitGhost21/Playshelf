@@ -1151,7 +1151,136 @@ body {
 }
 .btn-danger:hover {
   background: rgba(229, 72, 77, 0.15) !important;
-  border-color: var(--danger) !important;
+/* ---------- Modal Overlay & Permission Card ---------- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 250;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.65);
+  backdrop-filter: blur(4px);
+  padding: 20px;
+  animation: fadeIn 0.25s ease;
+}
+
+.permission-card {
+  background: var(--bg-secondary);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5);
+  padding: 32px 28px;
+  max-width: 460px;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: scaleUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes scaleUp {
+  from { transform: scale(0.92); opacity: 0; }
+  to   { transform: scale(1); opacity: 1; }
+}
+
+.permission-icon-wrap {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--accent-subtle);
+  border: 1px solid rgba(255, 136, 0, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 18px;
+}
+
+.permission-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  margin-bottom: 8px;
+}
+
+.permission-desc {
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+  margin-bottom: 20px;
+}
+
+.permission-features {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.permission-feature-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  text-align: left;
+}
+
+.permission-feature-item div {
+  display: flex;
+  flex-direction: column;
+}
+
+.permission-feature-item strong {
+  font-size: 0.8125rem;
+  color: var(--text-primary);
+}
+
+.permission-feature-item span {
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
+
+.permission-privacy-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: rgba(48, 164, 108, 0.1);
+  border: 1px solid rgba(48, 164, 108, 0.25);
+  border-radius: var(--radius-sm);
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+  text-align: left;
+  margin-bottom: 24px;
+  width: 100%;
+}
+
+.permission-privacy-note svg {
+  flex-shrink: 0;
+}
+
+.permission-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+/* Folder actions row */
+.folder-actions-row {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 /* ---------- Toast Notifications ---------- */
