@@ -37,6 +37,12 @@ fn main() {
             println!(">>> Available windows: {:?}", windows.keys().collect::<Vec<_>>());
             if let Some(win) = handle.get_webview_window("main") {
                 println!(">>> Window 'main' found! Visible: {:?}", win.is_visible());
+                let icon = tauri::include_image!("icons/icon.png");
+                if let Err(e) = win.set_icon(icon) {
+                    eprintln!(">>> Failed to set window icon: {}", e);
+                } else {
+                    println!(">>> Window icon set successfully from include_image!");
+                }
                 let _ = win.show();
                 let _ = win.set_focus();
             } else {

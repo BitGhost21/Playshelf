@@ -197,6 +197,14 @@ body {
   gap: 10px;
 }
 
+.app-logo-img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
 .app-title {
   font-size: 1.15rem;
   font-weight: 700;
