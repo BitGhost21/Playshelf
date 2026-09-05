@@ -41,6 +41,9 @@ pub struct Settings {
     /// Whether user has completed or dismissed the initial storage scan prompt
     #[serde(default)]
     pub has_completed_initial_scan: bool,
+    /// Automatically generate video thumbnails using VLC after scanning
+    #[serde(default = "default_true")]
+    pub auto_generate_thumbnails: bool,
 }
 
 fn default_true() -> bool {
@@ -68,6 +71,7 @@ impl Default for Settings {
             recursive_scan: true,
             card_density: "comfortable".to_string(),
             has_completed_initial_scan: false,
+            auto_generate_thumbnails: true,
         }
     }
 }

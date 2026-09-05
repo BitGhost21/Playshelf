@@ -13,14 +13,23 @@ mod commands;
 mod persistence;
 mod platform;
 mod scanner;
+mod thumbnails;
+mod watcher;
 
+use std::sync::Mutex;
 use tauri::Manager;
+
+/// Holds the file watcher handle in Tauri's managed state.
+/// Wrapped in Mutex<Option<...>> so it can be replaced when
+/// watched folders change.
+struct WatcherState(Mutex<Option<watcher::WatcherHandle>>);
 
 fn main() {
     println!(">>> Starting VLC Media Library...");
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_shell::init())
+        .manage(WatcherState(Mutex::new(None)))
         .setup(|app| {
             println!(">>> Tauri setup hook entered!");
             let handle = app.handle();
@@ -33,6 +42,31 @@ fn main() {
             } else {
                 eprintln!(">>> Window 'main' NOT found!");
             }
+
+            // Start the file watcher with the user's watched folders
+            let app_handle = handle.clone();
+            std::thread::spawn(move || {
+                match persistence::load_settings(&app_handle) {
+                    Ok(settings) => {
+                        if !settings.watched_folders.is_empty() {
+                            match watcher::start_watcher(app_handle.clone(), settings.watched_folders) {
+                                Ok(watcher_handle) => {
+                                    let state = app_handle.state::<WatcherState>();
+                                    if let Ok(mut guard) = state.0.lock() {
+                                        *guard = Some(watcher_handle);
+                                    }
+                                    println!(">>> File watcher started successfully");
+                                }
+                                Err(e) => eprintln!(">>> File watcher failed to start: {}", e),
+                            }
+                        } else {
+                            println!(">>> No watched folders — file watcher not started");
+                        }
+                    }
+                    Err(e) => eprintln!(">>> Could not load settings for watcher: {}", e),
+                }
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -48,6 +82,9 @@ fn main() {
             commands::save_settings,
             commands::pick_vlc_binary,
             commands::open_external_url,
+            commands::wait_and_save_snapshot,
+            commands::toggle_favorite,
+            commands::clear_thumbnails,
         ])
         .run(tauri::generate_context!())
         .expect("error while running VLC Media Library");

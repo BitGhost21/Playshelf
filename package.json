@@ -1,6 +1,6 @@
 {
   "name": "vlc-media-library",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
   "description": "A clean video library that launches VLC for playback",
   "scripts": {

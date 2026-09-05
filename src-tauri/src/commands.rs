@@ -9,7 +9,7 @@
 use crate::persistence::Settings;
 use crate::scanner::VideoFile;
 use crate::{persistence, platform, scanner};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 /// Scan the given folders for video files.
 #[tauri::command]
@@ -66,9 +66,13 @@ pub fn save_library(app: AppHandle, videos: Vec<VideoFile>) -> Result<(), String
     persistence::save_library(&app, &videos)
 }
 
-/// Clear the video library cache from disk.
+/// Clear the video library cache from disk and wipe cached thumbnails.
 #[tauri::command]
 pub fn clear_library(app: AppHandle) -> Result<(), String> {
+    use crate::thumbnails;
+    if let Ok(data_dir) = app.path().app_local_data_dir() {
+        let _ = thumbnails::clear_thumbnail_cache(&data_dir);
+    }
     persistence::save_library(&app, &[])
 }
 
@@ -97,4 +101,85 @@ pub fn open_external_url(app: AppHandle, url: String) -> Result<(), String> {
 #[tauri::command]
 pub fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {
     persistence::save_settings(&app, &settings)
+}
+
+/// Generates a 5s snapshot in the background using an invisible headless VLC process,
+/// converts it to JPEG, updates the library cache, and returns the JPEG path.
+#[tauri::command]
+pub async fn wait_and_save_snapshot(
+    app: AppHandle,
+    vlc_path: String,
+    video_path: String,
+) -> Result<Option<String>, String> {
+    use crate::thumbnails;
+
+    let data_dir = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|e| format!("Could not resolve app data dir: {}", e))?;
+
+    let thumb_dir = thumbnails::get_thumb_cache_dir(&data_dir)?;
+
+    let vlc_path_clone = vlc_path.clone();
+    let video_path_clone = video_path.clone();
+    let thumb_path = tauri::async_runtime::spawn_blocking(move || {
+        thumbnails::generate_invisible_snapshot(&vlc_path_clone, &video_path_clone, &thumb_dir)
+    })
+    .await
+    .map_err(|e| format!("Snapshot task panicked: {}", e))??;
+
+    if let Some(ref path) = thumb_path {
+        if let Ok(mut videos) = persistence::load_library(&app) {
+            for v in videos.iter_mut() {
+                if v.path == video_path {
+                    v.thumbnail_path = Some(path.clone());
+                    break;
+                }
+            }
+            let _ = persistence::save_library(&app, &videos);
+        }
+    }
+
+    Ok(thumb_path)
+}
+
+/// Toggle the favorite status of a video by its path.
+/// Returns the new favorite state (true = favorited, false = unfavorited).
+#[tauri::command]
+pub fn toggle_favorite(app: AppHandle, video_path: String) -> Result<bool, String> {
+    let mut videos = persistence::load_library(&app)?;
+
+    let mut new_state = false;
+    for video in videos.iter_mut() {
+        if video.path == video_path {
+            video.is_favorite = !video.is_favorite;
+            new_state = video.is_favorite;
+            break;
+        }
+    }
+
+    persistence::save_library(&app, &videos)?;
+    Ok(new_state)
+}
+
+/// Clears the thumbnail disk cache and resets thumbnail_path on all library videos.
+#[tauri::command]
+pub fn clear_thumbnails(app: AppHandle) -> Result<(), String> {
+    use crate::thumbnails;
+
+    let data_dir = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|e| format!("Could not resolve app data dir: {}", e))?;
+
+    thumbnails::clear_thumbnail_cache(&data_dir)?;
+
+    if let Ok(mut videos) = persistence::load_library(&app) {
+        for v in videos.iter_mut() {
+            v.thumbnail_path = None;
+        }
+        let _ = persistence::save_library(&app, &videos);
+    }
+
+    Ok(())
 }

@@ -4,7 +4,7 @@
 
 /**
  * Renders video cards into the grid, handles search filtering,
- * sorting, and view toggling (grid vs list).
+ * sorting, view toggling (grid vs list), and favorites filtering.
  */
 
 // Current state
@@ -12,6 +12,7 @@ let allVideos = [];
 let filteredVideos = [];
 let currentSort = { field: 'name', dir: 'asc' };
 let currentView = 'grid'; // 'grid' | 'list'
+let currentFilter = 'all'; // 'all' | 'favorites'
 
 /**
  * Set the full video list and re-render.
@@ -30,19 +31,69 @@ export function getVideos() {
 }
 
 /**
- * Apply the current search query and sort, then render.
+ * Update a single video's properties in the local array (e.g. after toggling favorite).
+ */
+export function updateVideo(path, updates) {
+  const video = allVideos.find(v => v.path === path);
+  if (video) {
+    Object.assign(video, updates);
+    applyFilterAndSort();
+  }
+}
+
+/**
+ * Add a video to the library (e.g. from file watcher).
+ */
+export function addVideo(video) {
+  // Avoid duplicates
+  if (!allVideos.find(v => v.path === video.path)) {
+    allVideos.push(video);
+    applyFilterAndSort();
+  }
+}
+
+/**
+ * Remove a video from the library by path (e.g. from file watcher).
+ */
+export function removeVideo(path) {
+  allVideos = allVideos.filter(v => v.path !== path);
+  applyFilterAndSort();
+}
+
+/**
+ * Set the current filter mode ('all' or 'favorites').
+ */
+export function setFilter(filter) {
+  currentFilter = filter;
+  applyFilterAndSort();
+}
+
+/**
+ * Get the current filter mode.
+ */
+export function getFilter() {
+  return currentFilter;
+}
+
+/**
+ * Apply the current search query, filter, and sort, then render.
  */
 export function applyFilterAndSort() {
   const query = (document.getElementById('search-input').value || '').toLowerCase().trim();
-  
-  // Filter
+
+  // Start with all or favorites
+  let source = currentFilter === 'favorites'
+    ? allVideos.filter(v => v.is_favorite)
+    : allVideos;
+
+  // Apply search filter
   if (query) {
-    filteredVideos = allVideos.filter(v =>
+    filteredVideos = source.filter(v =>
       v.name.toLowerCase().includes(query) ||
       v.folder.toLowerCase().includes(query)
     );
   } else {
-    filteredVideos = [...allVideos];
+    filteredVideos = [...source];
   }
 
   // Sort
@@ -124,6 +175,53 @@ function getExtension(name) {
 }
 
 /**
+ * Convert a local file path to a Tauri asset URL for display in webview.
+ */
+function assetUrl(filePath) {
+  if (!filePath) return '';
+  // Tauri v2 uses the asset protocol
+  if (window.__TAURI__?.core?.convertFileSrc) {
+    return window.__TAURI__.core.convertFileSrc(filePath);
+  }
+  // Fallback: file:// protocol (may not work in all contexts)
+  return 'file:///' + filePath.replace(/\\/g, '/');
+}
+
+/**
+ * Build the thumbnail/icon section of a video card.
+ */
+function buildCardIcon(video) {
+  if (video.thumbnail_path) {
+    return `
+      <div class="video-card-icon has-thumbnail">
+        <img src="${assetUrl(video.thumbnail_path)}" alt="" loading="lazy"
+             onerror="this.parentElement.classList.remove('has-thumbnail');this.remove();" />
+        <div class="play-overlay">
+          <div class="play-btn-circle">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" stroke="none">
+              <polygon points="6 3 20 12 6 21 6 3"/>
+            </svg>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  return `
+    <div class="video-card-icon">
+      <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5">
+        <polygon points="5 3 19 12 5 21 5 3"/>
+      </svg>
+      <div class="play-overlay">
+        <div class="play-btn-circle">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" stroke="none">
+            <polygon points="6 3 20 12 6 21 6 3"/>
+          </svg>
+        </div>
+      </div>
+    </div>`;
+}
+
+/**
  * Render the video grid/list.
  */
 function render() {
@@ -138,6 +236,8 @@ function render() {
 
   // Update count
   const query = (document.getElementById('search-input').value || '').trim();
+  const favCount = allVideos.filter(v => v.is_favorite).length;
+
   if (filteredVideos.length > 0) {
     videoCount.textContent = `${filteredVideos.length} video${filteredVideos.length !== 1 ? 's' : ''}`;
     if (query) {
@@ -147,8 +247,17 @@ function render() {
     videoCount.textContent = '0 videos';
   }
 
+  // Update favorites tab count
+  const favBtn = document.getElementById('filter-favorites');
+  if (favBtn) {
+    const favText = favCount > 0 ? `Favorites (${favCount})` : 'Favorites';
+    // Keep the SVG icon, update the text after it
+    const svgHtml = favBtn.querySelector('svg')?.outerHTML || '';
+    favBtn.innerHTML = svgHtml + '\n          ' + favText;
+  }
+
   // Show appropriate state
-  if (allVideos.length === 0) {
+  if (allVideos.length === 0 && currentFilter === 'all') {
     grid.classList.add('hidden');
     noResultsState.classList.add('hidden');
     emptyState.classList.remove('hidden');
@@ -170,18 +279,12 @@ function render() {
   // Build cards
   grid.innerHTML = filteredVideos.map((video, index) => `
     <div class="video-card" data-index="${index}" data-path="${escapeAttr(video.path)}" title="${escapeAttr(video.name)}">
-      <div class="video-card-icon">
-        <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5">
-          <polygon points="5 3 19 12 5 21 5 3"/>
+      <button class="fav-btn${video.is_favorite ? ' active' : ''}" data-fav-path="${escapeAttr(video.path)}" aria-label="Toggle favorite" title="Toggle favorite">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="${video.is_favorite ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
+          <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
         </svg>
-        <div class="play-overlay">
-          <div class="play-btn-circle">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" stroke="none">
-              <polygon points="6 3 20 12 6 21 6 3"/>
-            </svg>
-          </div>
-        </div>
-      </div>
+      </button>
+      ${buildCardIcon(video)}
       <div class="video-card-info">
         <div class="video-card-name">${escapeHtml(video.name)}</div>
         <div class="video-card-meta">

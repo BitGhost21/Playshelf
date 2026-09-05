@@ -4,10 +4,13 @@
 
 /**
  * Main app initializer. Wires together the library view, settings panel,
- * VLC detection, and all user interactions.
+ * VLC detection, favorites, thumbnails, file watcher, and all user interactions.
  */
 
-import { setVideos, getVideos, applyFilterAndSort, setSort, getSort, setView, showLoading } from './library.js';
+import {
+  setVideos, getVideos, applyFilterAndSort, setSort, getSort,
+  setView, setFilter, getFilter, showLoading, updateVideo, addVideo, removeVideo
+} from './library.js';
 import {
   initSettings,
   getSettings,
@@ -135,8 +138,20 @@ async function playVideo(filePath) {
     extraArgs.push('--fullscreen');
   }
 
+  const allVids = getVideos();
+  const video = allVids.find(v => v.path === filePath);
+  const needsThumbnail = video && !video.thumbnail_path;
+
   try {
-    await invoke('launch_vlc', { vlcPath, filePath, extraArgs });
+    await invoke('launch_vlc', {
+      vlcPath,
+      filePath,
+      extraArgs,
+    });
+
+    if (needsThumbnail) {
+      captureInvisibleSnapshot(filePath, vlcPath);
+    }
   } catch (e) {
     // VLC might have been uninstalled since detection
     if (e.toString().includes('not found') || e.toString().includes('No such file')) {
@@ -224,6 +239,72 @@ function initViewToggle() {
   });
 }
 
+// ---- Filter Tabs (All / Favorites) ----
+
+function initFilterTabs() {
+  const allBtn = document.getElementById('filter-all');
+  const favBtn = document.getElementById('filter-favorites');
+
+  allBtn?.addEventListener('click', () => {
+    setFilter('all');
+    allBtn.classList.add('active');
+    favBtn.classList.remove('active');
+  });
+
+  favBtn?.addEventListener('click', () => {
+    setFilter('favorites');
+    favBtn.classList.add('active');
+    allBtn.classList.remove('active');
+  });
+}
+
+// ---- Favorite Toggle (event delegation) ----
+
+function initFavoriteClicks() {
+  document.getElementById('video-grid').addEventListener('click', async (e) => {
+    const favBtn = e.target.closest('.fav-btn');
+    if (!favBtn) return;
+
+    e.stopPropagation(); // Don't trigger the play-video card click
+
+    const videoPath = favBtn.dataset.favPath;
+    if (!videoPath) return;
+
+    try {
+      const newState = await invoke('toggle_favorite', { videoPath });
+      updateVideo(videoPath, { is_favorite: newState });
+
+      // Micro-animation: pulse the heart
+      favBtn.classList.add('pulse');
+      setTimeout(() => favBtn.classList.remove('pulse'), 300);
+    } catch (err) {
+      console.error('Failed to toggle favorite:', err);
+      showToast('Failed to update favorite', 'error');
+    }
+  });
+}
+
+// ---- Invisible Background Snapshot Handler ----
+
+const pendingSnapshots = new Set();
+
+async function captureInvisibleSnapshot(videoPath, vlcPath) {
+  if (pendingSnapshots.has(videoPath)) return;
+  pendingSnapshots.add(videoPath);
+
+  try {
+    const thumbPath = await invoke('wait_and_save_snapshot', { vlcPath, videoPath });
+    if (thumbPath) {
+      // Seamlessly update the card in the library
+      updateVideo(videoPath, { thumbnail_path: thumbPath });
+    }
+  } catch (err) {
+    console.warn(`Snapshot failed for ${videoPath}:`, err);
+  } finally {
+    pendingSnapshots.delete(videoPath);
+  }
+}
+
 // ---- Rescan ----
 
 async function rescanFolders() {
@@ -261,6 +342,19 @@ async function rescanFolders() {
       minSizeMb
     });
 
+    // Preserve favorites from existing library data
+    const existing = getVideos();
+    const favMap = new Map();
+    const thumbMap = new Map();
+    for (const v of existing) {
+      if (v.is_favorite) favMap.set(v.path, true);
+      if (v.thumbnail_path) thumbMap.set(v.path, v.thumbnail_path);
+    }
+    for (const v of videos) {
+      if (favMap.has(v.path)) v.is_favorite = true;
+      if (thumbMap.has(v.path)) v.thumbnail_path = thumbMap.get(v.path);
+    }
+
     setVideos(videos);
 
     // Save to cache
@@ -284,12 +378,43 @@ async function rescanFolders() {
 
 function initCardClicks() {
   document.getElementById('video-grid').addEventListener('click', (e) => {
+    // Don't play if clicking the favorite button
+    if (e.target.closest('.fav-btn')) return;
+
     const card = e.target.closest('.video-card');
     if (!card) return;
 
     const filePath = card.dataset.path;
     if (filePath) {
       playVideo(filePath);
+    }
+  });
+}
+
+// ---- File Watcher Events ----
+
+function initWatcherEvents() {
+  const listen = window.__TAURI__?.event?.listen;
+  if (!listen) return;
+
+  listen('library:file-added', (event) => {
+    const { video } = event.payload;
+    if (video) {
+      addVideo(video);
+      showToast(`New video: ${video.name}`, 'info');
+
+      // Save updated library
+      invoke('save_library', { videos: getVideos() }).catch(() => {});
+    }
+  });
+
+  listen('library:file-removed', (event) => {
+    const { path } = event.payload;
+    if (path) {
+      removeVideo(path);
+
+      // Save updated library
+      invoke('save_library', { videos: getVideos() }).catch(() => {});
     }
   });
 }
@@ -344,7 +469,7 @@ function checkInitialPermission() {
 // ---- App Init ----
 
 async function initApp() {
-  console.log('Initializing VLC Media Library UI...');
+  console.log('Initializing VLC Media Library v2...');
 
   // Initialize settings (loads from disk, applies theme, density)
   await initSettings({
@@ -372,8 +497,11 @@ async function initApp() {
   initSearch();
   initSort();
   initViewToggle();
+  initFilterTabs();
   initCardClicks();
+  initFavoriteClicks();
   initPermissionModal();
+  initWatcherEvents();
 
   // Apply default view mode from settings
   const settings = getSettings();
@@ -386,6 +514,16 @@ async function initApp() {
   // Rescan & Empty-state scan buttons
   document.getElementById('rescan-btn')?.addEventListener('click', rescanFolders);
   document.getElementById('empty-scan-btn')?.addEventListener('click', autoDetectAndScanAll);
+
+  // One-time upgrade step: clear previous thumbnail cache so only played videos show thumbnails
+  if (!localStorage.getItem('v2_thumbnails_purged')) {
+    try {
+      await invoke('clear_thumbnails');
+      localStorage.setItem('v2_thumbnails_purged', 'true');
+    } catch (e) {
+      console.warn('Could not purge thumbnail cache:', e);
+    }
+  }
 
   // Load cached library
   try {

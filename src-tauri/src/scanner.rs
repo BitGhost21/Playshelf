@@ -26,10 +26,16 @@ pub struct VideoFile {
     pub modified_date: String,
     /// Last modified timestamp (seconds since UNIX epoch) for sorting.
     pub modified_timestamp: u64,
+    /// Whether the user has favorited this video.
+    #[serde(default)]
+    pub is_favorite: bool,
+    /// Absolute path to the cached thumbnail image (if generated).
+    #[serde(default)]
+    pub thumbnail_path: Option<String>,
 }
 
 /// Video file extensions to match (lowercase, with leading dot).
-const VIDEO_EXTENSIONS: &[&str] = &[
+pub const VIDEO_EXTENSIONS: &[&str] = &[
     ".mp4", ".mkv", ".avi", ".mov", ".webm", ".flv", ".wmv",
 ];
 
@@ -156,6 +162,8 @@ pub fn scan_folders(folders: &[String], recursive: bool, min_size_mb: u64) -> Ve
                 folder: folder_name,
                 modified_date,
                 modified_timestamp,
+                is_favorite: false,
+                thumbnail_path: None,
             });
         }
     }
