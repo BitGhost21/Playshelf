@@ -34,6 +34,18 @@ export function escapeAttr(str) {
     .replace(/>/g, '&gt;');
 }
 
+/**
+ * Video length as a clock-style string: 0:42, 3:07, 1:39:08.
+ * @param {number} totalSeconds
+ */
+export function formatDuration(totalSeconds) {
+  const secs = Math.max(0, Math.floor(totalSeconds || 0));
+  const h = Math.floor(secs / 3600);
+  const m = Math.floor((secs % 3600) / 60);
+  const s = String(secs % 60).padStart(2, '0');
+  return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+}
+
 const TOAST_ICONS = {
   success: '<circle cx="12" cy="12" r="10"/><polyline points="9 12 12 15 16 10"/>',
   error: '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>',

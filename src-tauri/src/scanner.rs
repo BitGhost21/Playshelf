@@ -39,7 +39,19 @@ pub struct VideoFile {
     /// Video height in pixels (e.g., 1080).
     #[serde(default)]
     pub height: Option<u32>,
+    /// Length of the video in seconds (MP4/MOV/MKV/WebM only).
+    #[serde(default)]
+    pub duration_secs: Option<u64>,
+    /// Which version of the metadata reader produced this entry. Entries from
+    /// an older version are re-read on the next scan (see METADATA_VERSION).
+    #[serde(default)]
+    pub metadata_version: u32,
 }
+
+/// Bump this whenever `metadata.rs` learns to read something new, so saved
+/// entries get re-read once instead of being reused from the cache forever.
+/// 1 = resolution, 2 = resolution + duration.
+pub const METADATA_VERSION: u32 = 2;
 
 /// Video file extensions to match (lowercase, with leading dot).
 pub const VIDEO_EXTENSIONS: &[&str] = &[
@@ -134,7 +146,9 @@ pub fn scan_folders(folders: &[String], min_size_mb: u64, cache: &[VideoFile]) -
 
 /// Can a saved entry be reused for a file with this size and modified time?
 pub fn is_still_fresh(saved: &VideoFile, size: u64, modified: u64) -> bool {
-    saved.size_bytes == size && saved.modified_timestamp == modified
+    saved.size_bytes == size
+        && saved.modified_timestamp == modified
+        && saved.metadata_version == METADATA_VERSION
 }
 
 /// Carry the user's own data (favorite flag, thumbnail) from the saved
@@ -180,9 +194,7 @@ pub fn build_video_file(path: &Path) -> Option<VideoFile> {
     let (size_bytes, modified_timestamp) = file_stats(path);
     let abs_path = absolute_path(path);
 
-    let (width, height) = crate::metadata::extract_resolution(path)
-        .map(|(w, h)| (Some(w), Some(h)))
-        .unwrap_or((None, None));
+    let info = crate::metadata::extract_info(path);
 
     Some(VideoFile {
         path: abs_path,
@@ -193,8 +205,10 @@ pub fn build_video_file(path: &Path) -> Option<VideoFile> {
         modified_timestamp,
         is_favorite: false,
         thumbnail_path: None,
-        width,
-        height,
+        width: info.resolution.map(|(w, _)| w),
+        height: info.resolution.map(|(_, h)| h),
+        duration_secs: info.duration_secs,
+        metadata_version: METADATA_VERSION,
     })
 }
 
@@ -259,6 +273,8 @@ mod tests {
             thumbnail_path: None,
             width: None,
             height: None,
+            duration_secs: None,
+            metadata_version: METADATA_VERSION,
         }
     }
 
@@ -289,6 +305,10 @@ mod tests {
         assert!(is_still_fresh(&saved, 10, 100));
         assert!(!is_still_fresh(&saved, 11, 100));
         assert!(!is_still_fresh(&saved, 10, 101));
+
+        // Saved by an older app version (no duration yet): must be re-read
+        let old = VideoFile { metadata_version: 1, ..saved };
+        assert!(!is_still_fresh(&old, 10, 100));
     }
 
     #[test]

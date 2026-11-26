@@ -7,7 +7,7 @@
  * sorting, view toggling (grid vs list), and favorites filtering.
  */
 
-import { escapeHtml, escapeAttr } from './utils.js';
+import { escapeHtml, escapeAttr, formatDuration } from './utils.js';
 import { parentDir, folderName, groupByFolder } from './folders.js';
 
 // If a cached thumbnail is missing or broken, fall back to the placeholder icon.
@@ -268,10 +268,16 @@ const PLAY_OVERLAY = `
   </div>`;
 
 function buildCardIcon(video) {
+  // Length badge in the corner of the thumbnail (grid view)
+  const duration = video.duration_secs
+    ? `<span class="duration-badge">${formatDuration(video.duration_secs)}</span>`
+    : '';
+
   if (video.thumbnail_path) {
     return `
       <div class="video-card-icon has-thumbnail">
         <img src="${escapeAttr(assetUrl(video.thumbnail_path))}" alt="" loading="lazy" />
+        ${duration}
         ${PLAY_OVERLAY}
       </div>`;
   }
@@ -281,6 +287,7 @@ function buildCardIcon(video) {
       <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5">
         <polygon points="5 3 19 12 5 21 5 3"/>
       </svg>
+      ${duration}
       ${PLAY_OVERLAY}
     </div>`;
 }
@@ -361,6 +368,14 @@ function render() {
           ${video.width && video.height ? `
           <span class="video-card-meta-item quality-badge">
             ${getQualityLabel(video.width, video.height)}
+          </span>
+          ` : ''}
+          ${video.duration_secs ? `
+          <span class="video-card-meta-item meta-duration">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+            </svg>
+            ${formatDuration(video.duration_secs)}
           </span>
           ` : ''}
           <span class="video-card-meta-item">
