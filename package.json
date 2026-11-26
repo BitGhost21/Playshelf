@@ -3,10 +3,14 @@
   "version": "2.0.0",
   "private": true,
   "description": "A clean video library that launches VLC for playback",
+  "type": "module",
   "scripts": {
-    "dev": "node ./scripts/dev.js",
-    "build": "node ./scripts/build.js",
-    "tauri": "tauri"
+    "dev": "node ./scripts/dev.cjs",
+    "build": "node ./scripts/build.cjs",
+    "tauri": "tauri",
+    "test": "npm run test:js && npm run test:rust",
+    "test:js": "node --test \"tests/*.test.mjs\"",
+    "test:rust": "cd src-tauri && cargo test"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"

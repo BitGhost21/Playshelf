@@ -241,3 +241,30 @@ fn detect_vlc_linux() -> Option<String> {
 
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn default_folders_exist_and_are_unique() {
+        let folders = get_default_video_folders();
+        for folder in &folders {
+            assert!(PathBuf::from(folder).is_dir(), "{} should be a folder", folder);
+        }
+        let mut unique = folders.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(unique.len(), folders.len());
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn extra_drives_never_include_the_system_drive() {
+        let system = std::env::var("SystemDrive").unwrap_or_else(|_| "C:".into()).to_uppercase();
+        for drive in get_extra_drives() {
+            assert!(drive.ends_with(":\\"), "{} should be a drive root", drive);
+            assert!(!drive.to_uppercase().starts_with(&system), "system drive {} must be skipped", system);
+        }
+    }
+}

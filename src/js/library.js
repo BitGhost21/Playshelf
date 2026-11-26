@@ -8,6 +8,7 @@
  */
 
 import { escapeHtml, escapeAttr } from './utils.js';
+import { parentDir, folderName, groupByFolder } from './folders.js';
 
 // If a cached thumbnail is missing or broken, fall back to the placeholder icon.
 // (A listener instead of an inline onerror="" attribute, which the CSP blocks.)
@@ -29,48 +30,6 @@ let currentView = 'grid'; // 'grid' | 'list'
 let currentFilter = 'all'; // 'all' | 'favorites'
 let currentFolder = null; // null = home page (folder cards); otherwise a folder path
 let displayMode = 'folders'; // what render() shows: 'folders' | 'videos'
-
-// ---- Folder helpers ----
-
-/**
- * The folder a video lives in, e.g. "D:\Movies\Action" for
- * "D:\Movies\Action\film.mp4". A drive root comes back as "D:\".
- */
-function parentDir(filePath) {
-  const cut = Math.max(filePath.lastIndexOf('\\'), filePath.lastIndexOf('/'));
-  if (cut < 0) return '';
-  const dir = filePath.slice(0, cut);
-  if (dir === '') return filePath[0]; // Unix root "/"
-  if (/^[A-Za-z]:$/.test(dir)) return dir + '\\'; // Windows drive root
-  return dir;
-}
-
-/** Last part of a folder path ("D:\Movies\Action" -> "Action"; "D:\" -> "D:\"). */
-function folderName(dirPath) {
-  const trimmed = dirPath.replace(/[\\/]+$/, '');
-  const cut = Math.max(trimmed.lastIndexOf('\\'), trimmed.lastIndexOf('/'));
-  return cut < 0 || cut === trimmed.length - 1 ? dirPath : trimmed.slice(cut + 1);
-}
-
-/**
- * Group videos by the folder that directly contains them. Every folder with
- * at least one video becomes its own entry — subfolders included.
- */
-function groupByFolder(videos) {
-  const map = new Map();
-  for (const v of videos) {
-    const dir = parentDir(v.path);
-    let folder = map.get(dir);
-    if (!folder) {
-      folder = { path: dir, name: folderName(dir), location: parentDir(dir), count: 0, size_bytes: 0, latest: 0 };
-      map.set(dir, folder);
-    }
-    folder.count += 1;
-    folder.size_bytes += v.size_bytes || 0;
-    folder.latest = Math.max(folder.latest, v.modified_timestamp || 0);
-  }
-  return [...map.values()];
-}
 
 /**
  * Open a folder: show only the videos directly inside it.

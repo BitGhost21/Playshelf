@@ -201,3 +201,45 @@ pub fn save_settings(app: &AppHandle, settings: &Settings) -> Result<(), String>
 
     write_atomic(&path, &data)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn auto_detect_off_scans_only_the_users_folders() {
+        let settings = Settings {
+            watched_folders: vec!["X:/My Videos".into()],
+            auto_detect_folders: false,
+            ..Settings::default()
+        };
+        assert_eq!(settings.all_scan_folders(), vec!["X:/My Videos".to_string()]);
+    }
+
+    #[test]
+    fn auto_detect_on_adds_defaults_without_duplicates() {
+        let defaults = crate::platform::get_default_video_folders();
+        let mut watched = vec!["X:/My Videos".to_string()];
+        // A folder that auto-detect also finds must not be listed twice
+        watched.extend(defaults.first().cloned());
+        let settings = Settings { watched_folders: watched, ..Settings::default() };
+
+        let all = settings.all_scan_folders();
+        assert!(all.starts_with(&defaults), "auto-detected places come first");
+        assert!(all.contains(&"X:/My Videos".to_string()));
+        let mut unique = all.clone();
+        unique.sort();
+        unique.dedup();
+        assert_eq!(unique.len(), all.len(), "no folder is listed twice");
+    }
+
+    #[test]
+    fn settings_from_an_older_version_still_load() {
+        // Old settings.json files lack newer fields; they must get defaults
+        let old = r#"{ "watched_folders": [], "vlc_path": null, "theme": "dark" }"#;
+        let settings: Settings = serde_json::from_str(old).unwrap();
+        assert!(settings.auto_detect_folders);
+        assert!(settings.vlc_single_instance);
+        assert_eq!(settings.default_view, "grid");
+    }
+}
