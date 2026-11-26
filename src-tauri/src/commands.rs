@@ -21,7 +21,9 @@ pub async fn scan_folders(
     min_size_mb: Option<u64>,
 ) -> Result<Vec<VideoFile>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let scanned = scanner::scan_folders(&folders, min_size_mb.unwrap_or(0));
+        // The saved library doubles as a cache: unchanged files aren't re-parsed.
+        let cache = persistence::load_library(&app).unwrap_or_default();
+        let scanned = scanner::scan_folders(&folders, min_size_mb.unwrap_or(0), &cache);
         // Merge with the library as it is *now* (not as it was when the scan
         // started), so a favorite toggled during a long scan isn't lost.
         persistence::update_library(&app, |library| {
