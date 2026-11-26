@@ -9,7 +9,8 @@
 
 import {
   setVideos, getVideos, applyFilterAndSort, setSort, getSort,
-  setView, setFilter, getFilter, showLoading, updateVideo, addVideo, removeVideo
+  setView, setFilter, getFilter, showLoading, updateVideo, addVideo, removeVideo,
+  openFolder, closeFolder, getCurrentFolder
 } from './library.js';
 import {
   initSettings,
@@ -196,21 +197,18 @@ function initSort() {
 
 // ---- View Toggle ----
 
+/**
+ * Switch the library between grid and list, and highlight the matching button.
+ */
+function applyViewMode(view) {
+  setView(view);
+  document.getElementById('view-grid')?.classList.toggle('active', view !== 'list');
+  document.getElementById('view-list')?.classList.toggle('active', view === 'list');
+}
+
 function initViewToggle() {
-  const gridBtn = document.getElementById('view-grid');
-  const listBtn = document.getElementById('view-list');
-
-  gridBtn.addEventListener('click', () => {
-    setView('grid');
-    gridBtn.classList.add('active');
-    listBtn.classList.remove('active');
-  });
-
-  listBtn.addEventListener('click', () => {
-    setView('list');
-    listBtn.classList.add('active');
-    gridBtn.classList.remove('active');
-  });
+  document.getElementById('view-grid')?.addEventListener('click', () => applyViewMode('grid'));
+  document.getElementById('view-list')?.addEventListener('click', () => applyViewMode('list'));
 }
 
 // ---- Filter Tabs (All / Favorites) ----
@@ -220,6 +218,8 @@ function initFilterTabs() {
   const favBtn = document.getElementById('filter-favorites');
 
   allBtn?.addEventListener('click', () => {
+    // Clicking "Folders" while it's already active goes back to the home page
+    if (getFilter() === 'all') closeFolder();
     setFilter('all');
     allBtn.classList.add('active');
     favBtn.classList.remove('active');
@@ -391,6 +391,13 @@ function initCardClicks() {
     // Don't play if clicking the favorite button
     if (e.target.closest('.fav-btn')) return;
 
+    // Folder card on the home page -> open that folder
+    const folderCard = e.target.closest('.folder-card');
+    if (folderCard) {
+      openFolder(folderCard.dataset.folder);
+      return;
+    }
+
     const card = e.target.closest('.video-card');
     if (!card) return;
 
@@ -398,6 +405,22 @@ function initCardClicks() {
     if (filePath) {
       playVideo(filePath);
     }
+  });
+}
+
+// ---- Folder Navigation ----
+
+function initFolderNavigation() {
+  document.getElementById('folder-back')?.addEventListener('click', closeFolder);
+
+  // Esc or Backspace goes back to all folders (but not while typing in a box)
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape' && e.key !== 'Backspace') return;
+    const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName);
+    const overlayOpen = !document.getElementById('settings-overlay')?.classList.contains('hidden');
+    if (typing || overlayOpen || !getCurrentFolder()) return;
+    e.preventDefault();
+    closeFolder();
   });
 }
 
@@ -492,6 +515,10 @@ async function initApp() {
         applyDensity(updated.card_density);
       }
     },
+    // Picking Grid/List under "Default View" in Settings switches the library right away
+    onDefaultViewChosen: (view) => {
+      applyViewMode(view);
+    },
     onRescan: () => {
       rescanFolders();
     },
@@ -515,17 +542,13 @@ async function initApp() {
   initViewToggle();
   initFilterTabs();
   initCardClicks();
+  initFolderNavigation();
   initFavoriteClicks();
   initPermissionModal();
   initWatcherEvents();
 
   // Apply default view mode from settings
-  const settings = getSettings();
-  if (settings.default_view === 'list') {
-    setView('list');
-    document.getElementById('view-list')?.classList.add('active');
-    document.getElementById('view-grid')?.classList.remove('active');
-  }
+  applyViewMode(getSettings().default_view);
 
   // Rescan & Empty-state scan buttons
   document.getElementById('rescan-btn')?.addEventListener('click', rescanFolders);

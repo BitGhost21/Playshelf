@@ -97,7 +97,7 @@
   <div class="status-bar">
     <div class="status-bar-left">
       <div class="filter-tabs">
-        <button id="filter-all" class="btn btn-filter active" data-filter="all">All</button>
+        <button id="filter-all" class="btn btn-filter active" data-filter="all">Folders</button>
         <button id="filter-favorites" class="btn btn-filter" data-filter="favorites">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
             <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
@@ -126,6 +126,18 @@
 
   <!-- Main Library Grid -->
   <main class="library-container">
+    <!-- Shown while a folder is open -->
+    <div id="folder-breadcrumb" class="folder-breadcrumb hidden">
+      <button id="folder-back" class="btn btn-outline btn-sm" title="Back to all folders (Esc)">
+        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="15 18 9 12 15 6"/>
+        </svg>
+        All Folders
+      </button>
+      <span class="breadcrumb-sep">›</span>
+      <span id="breadcrumb-name" class="breadcrumb-name"></span>
+      <span id="breadcrumb-path" class="breadcrumb-path"></span>
+    </div>
     <!-- Loading State -->
     <div id="loading-state" class="state-container hidden">
       <div class="skeleton-grid">
@@ -175,9 +187,12 @@
 
   <!-- Settings Panel (slide-in overlay) -->
   <div id="settings-overlay" class="settings-overlay hidden">
-    <div class="settings-panel">
+    <aside class="settings-panel" role="dialog" aria-labelledby="settings-title">
       <div class="settings-header">
-        <h2 class="settings-title">Settings</h2>
+        <div class="settings-header-text">
+          <h2 id="settings-title" class="settings-title">Settings</h2>
+          <span class="settings-subtitle">Library, playback and appearance</span>
+        </div>
         <button id="settings-close" class="btn btn-icon" aria-label="Close settings">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -186,185 +201,191 @@
       </div>
 
       <div class="settings-body">
-        <!-- Watched Folders -->
+        <!-- Watched Folders (collapsible) -->
         <section class="settings-section">
-          <h3 class="settings-section-title">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-              <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>
-            </svg>
-            Watched Folders
-          </h3>
-          <div class="settings-row">
-            <div class="settings-row-text">
-              <span class="settings-row-label">Find Videos Automatically</span>
-              <span class="settings-row-sublabel">Scan your Videos and Downloads folders and every other drive (D:, E:, USB drives)</span>
-            </div>
-            <label class="toggle-switch">
-              <input type="checkbox" id="setting-auto-detect" />
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
-          <div id="folders-list" class="folders-list">
-            <!-- Populated by settings.js -->
-          </div>
-          <button id="add-folder-btn" class="btn btn-outline btn-block">
-            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
-            </svg>
-            Add Folder
-          </button>
-        </section>
-
-        <!-- VLC Media Player & Playback Options -->
-        <section class="settings-section">
-          <h3 class="settings-section-title">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="var(--accent)" stroke="none">
-              <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 14.5v-9l6 4.5-6 4.5z"/>
-            </svg>
-            VLC Media Player
-          </h3>
-          <div class="vlc-path-row mb-3">
-            <div class="vlc-path-status" id="vlc-path-status">
-              <span class="vlc-status-dot" id="vlc-status-dot"></span>
-              <span id="vlc-path-text" class="vlc-path-text">Detecting...</span>
-            </div>
-            <button id="vlc-path-browse" class="btn btn-outline btn-sm">Browse</button>
-          </div>
-
-          <div class="settings-row">
-            <div class="settings-row-text">
-              <span class="settings-row-label">Launch in Fullscreen</span>
-              <span class="settings-row-sublabel">Start VLC directly in full screen mode (--fullscreen)</span>
-            </div>
-            <label class="toggle-switch">
-              <input type="checkbox" id="setting-vlc-fullscreen" />
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
-
-          <div class="settings-row">
-            <div class="settings-row-text">
-              <span class="settings-row-label">One Video at a Time</span>
-              <span class="settings-row-sublabel">Playing a new video replaces the one already open in VLC</span>
-            </div>
-            <label class="toggle-switch">
-              <input type="checkbox" id="setting-vlc-single-instance" />
-              <span class="toggle-slider"></span>
-            </label>
-          </div>
-        </section>
-
-        <!-- Library & Filtering Preferences -->
-        <section class="settings-section">
-          <h3 class="settings-section-title">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-              <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/>
-            </svg>
-            Library & Filtering
-          </h3>
-
-          <div class="settings-row">
-            <div class="settings-row-text">
-              <span class="settings-row-label">Minimum File Size</span>
-              <span class="settings-row-sublabel">Ignore small clips, sample files, or previews</span>
-            </div>
-            <select id="setting-min-size" class="settings-select">
-              <option value="0">All Sizes</option>
-              <option value="5">Above 5 MB</option>
-              <option value="10">Above 10 MB</option>
-              <option value="50">Above 50 MB</option>
-              <option value="100">Above 100 MB</option>
-            </select>
-          </div>
-
-          <div class="settings-row">
-            <div class="settings-row-text">
-              <span class="settings-row-label">Default View</span>
-              <span class="settings-row-sublabel">Startup layout for video cards</span>
-            </div>
-            <div class="segmented-group">
-              <button id="view-pref-grid" class="segmented-btn active" data-view="grid">Grid</button>
-              <button id="view-pref-list" class="segmented-btn" data-view="list">List</button>
-            </div>
-          </div>
-
-          <div class="settings-row">
-            <div class="settings-row-text">
-              <span class="settings-row-label">Display Density</span>
-              <span class="settings-row-sublabel">Compact grid or comfortable cards</span>
-            </div>
-            <div class="segmented-group">
-              <button id="density-comfortable" class="segmented-btn active" data-density="comfortable">Comfortable</button>
-              <button id="density-compact" class="segmented-btn" data-density="compact">Compact</button>
-            </div>
-          </div>
-        </section>
-
-        <!-- Theme -->
-        <section class="settings-section">
-          <h3 class="settings-section-title">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-              <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/>
-              <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/>
-              <line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/>
-              <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
-            </svg>
-            Appearance
-          </h3>
-          <div class="theme-toggle-row">
-            <span class="theme-label">Interface Theme</span>
-            <div class="theme-switcher">
-              <button id="theme-dark" class="btn btn-theme active">Dark</button>
-              <button id="theme-light" class="btn btn-theme">Light</button>
-            </div>
-          </div>
-        </section>
-
-        <!-- Storage & Data Management -->
-        <section class="settings-section">
-          <h3 class="settings-section-title">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-              <ellipse cx="12" cy="5" rx="9" ry="3"/>
-              <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
-              <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
-            </svg>
-            Library Storage
-          </h3>
-          <div class="stats-card">
-            <div class="stats-item">
-              <span class="stats-val" id="stats-video-count">0</span>
-              <span class="stats-label">Videos</span>
-            </div>
-            <div class="stats-divider"></div>
-            <div class="stats-item">
-              <span class="stats-val" id="stats-total-size">0 GB</span>
-              <span class="stats-label">Total Size</span>
-            </div>
-          </div>
-
-          <div class="settings-actions-stack">
-            <button id="rescan-settings-btn" class="btn btn-outline btn-block mb-2">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M21.5 2v6h-6M21.34 15.57a10 10 0 1 1-.57-8.38l5.67-5.67"/>
+          <h3 class="settings-section-title">Library Folders</h3>
+          <details id="folders-section" class="settings-group settings-collapsible">
+            <summary class="settings-collapsible-summary">
+              <span class="settings-row-icon">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>
+                </svg>
+              </span>
+              <span class="settings-row-text">
+                <span class="settings-row-label">Watched Folders</span>
+                <span id="folders-summary" class="settings-row-sublabel">Loading…</span>
+              </span>
+              <svg class="settings-chevron" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 12 15 18 9"/>
               </svg>
-              Rescan All Folders
+            </summary>
+
+            <div class="settings-collapsible-body">
+              <div class="settings-row">
+                <div class="settings-row-text">
+                  <span class="settings-row-label">Find Videos Automatically</span>
+                  <span class="settings-row-sublabel">Videos, Downloads and every other drive (D:, E:, USB)</span>
+                </div>
+                <label class="toggle-switch">
+                  <input type="checkbox" id="setting-auto-detect" />
+                  <span class="toggle-slider"></span>
+                </label>
+              </div>
+              <div id="folders-list" class="folders-list">
+                <!-- Populated by settings.js -->
+              </div>
+              <div class="settings-group-footer">
+                <button id="add-folder-btn" class="btn btn-soft btn-block">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                    <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                  Add Folder
+                </button>
+              </div>
+            </div>
+          </details>
+        </section>
+
+        <!-- VLC Media Player & Playback -->
+        <section class="settings-section">
+          <h3 class="settings-section-title">Playback</h3>
+          <div class="settings-group">
+            <div id="vlc-path-status" class="vlc-status-card">
+              <img src="assets/logo.png" alt="" class="vlc-status-logo" width="36" height="36" />
+              <div class="vlc-status-text">
+                <span class="vlc-status-title">
+                  <span id="vlc-status-dot" class="vlc-status-dot"></span>
+                  <span id="vlc-status-label">VLC media player</span>
+                </span>
+                <span id="vlc-path-text" class="vlc-path-text">Detecting…</span>
+              </div>
+              <button id="vlc-path-browse" class="btn btn-outline btn-sm">Change</button>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-row-text">
+                <span class="settings-row-label">Launch in Fullscreen</span>
+                <span class="settings-row-sublabel">Open videos in full screen mode</span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="setting-vlc-fullscreen" />
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-row-text">
+                <span class="settings-row-label">One Video at a Time</span>
+                <span class="settings-row-sublabel">A new video replaces the one already playing</span>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="setting-vlc-single-instance" />
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+          </div>
+        </section>
+
+        <!-- Library display -->
+        <section class="settings-section">
+          <h3 class="settings-section-title">Library</h3>
+          <div class="settings-group">
+            <div class="settings-row">
+              <div class="settings-row-text">
+                <span class="settings-row-label">Minimum File Size</span>
+                <span class="settings-row-sublabel">Skip small clips, samples and previews</span>
+              </div>
+              <select id="setting-min-size" class="settings-select">
+                <option value="0">All sizes</option>
+                <option value="5">Over 5 MB</option>
+                <option value="10">Over 10 MB</option>
+                <option value="50">Over 50 MB</option>
+                <option value="100">Over 100 MB</option>
+              </select>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-row-text">
+                <span class="settings-row-label">Default View</span>
+                <span class="settings-row-sublabel">Layout used when the app opens</span>
+              </div>
+              <div class="segmented-group">
+                <button id="view-pref-grid" class="segmented-btn active" data-view="grid">Grid</button>
+                <button id="view-pref-list" class="segmented-btn" data-view="list">List</button>
+              </div>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-row-text">
+                <span class="settings-row-label">Card Density</span>
+                <span class="settings-row-sublabel">How much fits on screen</span>
+              </div>
+              <div class="segmented-group">
+                <button id="density-comfortable" class="segmented-btn active" data-density="comfortable">Comfortable</button>
+                <button id="density-compact" class="segmented-btn" data-density="compact">Compact</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Appearance -->
+        <section class="settings-section">
+          <h3 class="settings-section-title">Appearance</h3>
+          <div class="theme-tiles" role="radiogroup" aria-label="Theme">
+            <button id="theme-dark" class="theme-tile" data-theme-option="dark" role="radio">
+              <span class="theme-preview theme-preview-dark"><span></span><span></span><span></span></span>
+              <span class="theme-tile-label">Dark</span>
             </button>
-            <button id="clear-cache-btn" class="btn btn-outline btn-danger btn-block">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="3 6 5 6 21 6"/>
-                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
-              </svg>
-              Clear Library Cache
+            <button id="theme-light" class="theme-tile" data-theme-option="light" role="radio">
+              <span class="theme-preview theme-preview-light"><span></span><span></span><span></span></span>
+              <span class="theme-tile-label">Light</span>
+            </button>
+            <button id="theme-system" class="theme-tile" data-theme-option="system" role="radio">
+              <span class="theme-preview theme-preview-system"><span></span><span></span><span></span></span>
+              <span class="theme-tile-label">System</span>
             </button>
           </div>
+        </section>
 
-          <div class="about-card">
-            <span class="about-title">VLC Media Library</span>
-            <span class="about-version">v2.0.0 • Companion App for VLC</span>
+        <!-- Storage -->
+        <section class="settings-section">
+          <h3 class="settings-section-title">Storage</h3>
+          <div class="settings-group">
+            <div class="stats-card">
+              <div class="stats-item">
+                <span class="stats-val" id="stats-video-count">0</span>
+                <span class="stats-label">Videos</span>
+              </div>
+              <div class="stats-divider"></div>
+              <div class="stats-item">
+                <span class="stats-val" id="stats-total-size">0 GB</span>
+                <span class="stats-label">Total size</span>
+              </div>
+            </div>
+            <div class="settings-group-footer settings-actions">
+              <button id="rescan-settings-btn" class="btn btn-soft">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+                </svg>
+                Rescan Library
+              </button>
+              <button id="clear-cache-btn" class="btn btn-outline btn-danger">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="3 6 5 6 21 6"/>
+                  <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                </svg>
+                Clear Cache
+              </button>
+            </div>
           </div>
         </section>
+
+        <footer class="settings-about">
+          <img src="assets/logo.png" alt="" width="20" height="20" />
+          <span><strong>VLC Media Library</strong> v2.0.0 · A companion app for VLC</span>
+        </footer>
       </div>
-    </div>
+    </aside>
   </div>
 
   <!-- Storage Permission & Auto-Scan Modal -->

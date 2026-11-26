@@ -27,6 +27,7 @@ let onRescanRequested = null;
 let onClearCacheRequested = null;
 let onAutoDetectRequested = null;
 let onFoldersChanged = null;
+let onDefaultViewChosen = null;
 
 /**
  * Initialize the settings module.
@@ -36,6 +37,7 @@ let onFoldersChanged = null;
  * @param {Function} opts.onClearCache - Callback when user clicks Clear Cache in settings
  * @param {Function} opts.onAutoDetect - Callback when user clicks Auto-Detect All
  * @param {Function} opts.onFoldersChanged - Callback after the user adds/removes a watched folder
+ * @param {Function} opts.onDefaultViewChosen - Callback when the user picks Grid/List as the default view
  */
 export async function initSettings(opts = {}) {
   onSettingsChanged = opts.onChanged || null;
@@ -43,6 +45,7 @@ export async function initSettings(opts = {}) {
   onClearCacheRequested = opts.onClearCache || null;
   onAutoDetectRequested = opts.onAutoDetect || null;
   onFoldersChanged = opts.onFoldersChanged || null;
+  onDefaultViewChosen = opts.onDefaultViewChosen || null;
 
   // Load saved settings
   try {
@@ -139,7 +142,7 @@ async function renderFolders() {
   const autoRows = autoFolders.map(folder => `
     <div class="folder-item">
       ${FOLDER_ICON}
-      <span class="folder-item-path" title="${escapeAttr(folder)}">${escapeHtml(folder)}</span>
+      <span class="folder-item-path" title="${escapeAttr(folder)}">&lrm;${escapeHtml(folder)}&lrm;</span>
       <span class="folder-item-badge">Auto</span>
     </div>
   `);
@@ -151,7 +154,7 @@ async function renderFolders() {
     .map(({ folder, i }) => `
       <div class="folder-item">
         ${FOLDER_ICON}
-        <span class="folder-item-path" title="${escapeAttr(folder)}">${escapeHtml(folder)}</span>
+        <span class="folder-item-path" title="${escapeAttr(folder)}">&lrm;${escapeHtml(folder)}&lrm;</span>
         <button class="btn btn-danger-ghost folder-item-remove" data-index="${i}" title="Remove folder" aria-label="Remove folder">
           <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
             <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
@@ -164,6 +167,33 @@ async function renderFolders() {
   list.innerHTML = rows.length > 0
     ? rows.join('')
     : '<div class="folders-empty">No folders yet. Add a folder or turn on auto-detect.</div>';
+
+  // One-line summary shown on the collapsed header
+  const summary = document.getElementById('folders-summary');
+  if (summary) {
+    const plural = (n, w) => `${n} ${w}${n !== 1 ? 's' : ''}`;
+    const parts = [];
+    if (settings.auto_detect_folders !== false) parts.push(`Auto-detect on · ${plural(autoFolders.length, 'location')}`);
+    if (userRows.length > 0) parts.push(plural(userRows.length, 'custom folder'));
+    summary.textContent = parts.length > 0 ? parts.join(' + ') : 'No folders yet';
+  }
+}
+
+/**
+ * Remember whether the Watched Folders section was left open or closed.
+ * (A per-device convenience, so localStorage is fine; failures are ignored.)
+ */
+function initFoldersCollapse() {
+  const section = document.getElementById('folders-section');
+  if (!section) return;
+  try {
+    section.open = localStorage.getItem('settings.foldersOpen') === '1';
+  } catch { /* storage unavailable: stay collapsed */ }
+  section.addEventListener('toggle', () => {
+    try {
+      localStorage.setItem('settings.foldersOpen', section.open ? '1' : '0');
+    } catch { /* ignore */ }
+  });
 }
 
 /**
@@ -264,6 +294,8 @@ function bindEvents() {
     if (onFoldersChanged) onFoldersChanged();
   });
 
+  initFoldersCollapse();
+
   // Watched folders: add + remove (remove uses event delegation)
   document.getElementById('add-folder-btn')?.addEventListener('click', addFolder);
   document.getElementById('folders-list')?.addEventListener('click', (e) => {
@@ -303,6 +335,12 @@ function bindEvents() {
   // Theme toggle
   document.getElementById('theme-dark')?.addEventListener('click', () => setTheme('dark'));
   document.getElementById('theme-light')?.addEventListener('click', () => setTheme('light'));
+  document.getElementById('theme-system')?.addEventListener('click', () => setTheme('system'));
+
+  // "System" theme follows Windows/macOS dark mode live
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+    if (settings.theme === 'system') applyTheme('system');
+  });
 
   // Rescan button
   document.getElementById('rescan-settings-btn')?.addEventListener('click', () => {
@@ -370,29 +408,33 @@ async function browseVlc() {
 async function updateVlcStatus() {
   const dot = document.getElementById('vlc-status-dot');
   const text = document.getElementById('vlc-path-text');
+  const label = document.getElementById('vlc-status-label');
   if (!dot || !text) return;
 
+  const show = (path) => {
+    dot.className = `vlc-status-dot ${path ? 'found' : 'not-found'}`;
+    if (label) label.textContent = path ? 'VLC is ready' : 'VLC not found';
+    // Invisible left-to-right marks keep the path's backslashes in order
+    // inside the right-to-left "cut off at the start" ellipsis trick.
+    text.textContent = path ? `‎${path}‎` : 'Install VLC or click Change to locate it';
+  };
+
   if (settings.vlc_path) {
-    dot.className = 'vlc-status-dot found';
-    text.textContent = settings.vlc_path;
-  } else {
-    try {
-      const detected = await invoke('detect_vlc');
-      if (detected) {
-        settings.vlc_path = detected;
-        await saveSettings();
-        dot.className = 'vlc-status-dot found';
-        text.textContent = detected;
-      } else {
-        dot.className = 'vlc-status-dot not-found';
-        text.textContent = 'VLC not found';
-      }
-    } catch (e) {
-      console.error('VLC detection error:', e);
-      dot.className = 'vlc-status-dot not-found';
-      text.textContent = 'VLC not found';
-      // Don't show toast - detection failure is handled by UI state
+    show(settings.vlc_path);
+    return;
+  }
+
+  try {
+    const detected = await invoke('detect_vlc');
+    if (detected) {
+      settings.vlc_path = detected;
+      await saveSettings();
     }
+    show(detected);
+  } catch (e) {
+    // Detection failure is shown in the card; no toast needed
+    console.error('VLC detection error:', e);
+    show(null);
   }
 }
 
@@ -409,14 +451,17 @@ async function setTheme(theme) {
  * Apply a theme to the document.
  */
 function applyTheme(theme) {
-  document.documentElement.setAttribute('data-theme', theme);
+  // "system" resolves to dark or light from the OS setting
+  const resolved = theme === 'system'
+    ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+    : theme;
+  document.documentElement.setAttribute('data-theme', resolved);
 
-  const darkBtn = document.getElementById('theme-dark');
-  const lightBtn = document.getElementById('theme-light');
-  if (darkBtn && lightBtn) {
-    darkBtn.classList.toggle('active', theme === 'dark');
-    lightBtn.classList.toggle('active', theme === 'light');
-  }
+  document.querySelectorAll('.theme-tile').forEach(tile => {
+    const selected = tile.dataset.themeOption === theme;
+    tile.classList.toggle('active', selected);
+    tile.setAttribute('aria-checked', String(selected));
+  });
 }
 
 /**
@@ -425,6 +470,8 @@ function applyTheme(theme) {
 async function setDefaultView(view) {
   settings.default_view = view;
   syncControlsToState();
+  // Show the change in the library straight away, not only on next launch
+  if (onDefaultViewChosen) onDefaultViewChosen(view);
   await saveSettings();
 }
 

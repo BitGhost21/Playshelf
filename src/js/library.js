@@ -23,9 +23,78 @@ document.getElementById('video-grid')?.addEventListener('error', (e) => {
 // Current state
 let allVideos = [];
 let filteredVideos = [];
+let filteredFolders = [];
 let currentSort = { field: 'name', dir: 'asc' };
 let currentView = 'grid'; // 'grid' | 'list'
 let currentFilter = 'all'; // 'all' | 'favorites'
+let currentFolder = null; // null = home page (folder cards); otherwise a folder path
+let displayMode = 'folders'; // what render() shows: 'folders' | 'videos'
+
+// ---- Folder helpers ----
+
+/**
+ * The folder a video lives in, e.g. "D:\Movies\Action" for
+ * "D:\Movies\Action\film.mp4". A drive root comes back as "D:\".
+ */
+function parentDir(filePath) {
+  const cut = Math.max(filePath.lastIndexOf('\\'), filePath.lastIndexOf('/'));
+  if (cut < 0) return '';
+  const dir = filePath.slice(0, cut);
+  if (dir === '') return filePath[0]; // Unix root "/"
+  if (/^[A-Za-z]:$/.test(dir)) return dir + '\\'; // Windows drive root
+  return dir;
+}
+
+/** Last part of a folder path ("D:\Movies\Action" -> "Action"; "D:\" -> "D:\"). */
+function folderName(dirPath) {
+  const trimmed = dirPath.replace(/[\\/]+$/, '');
+  const cut = Math.max(trimmed.lastIndexOf('\\'), trimmed.lastIndexOf('/'));
+  return cut < 0 || cut === trimmed.length - 1 ? dirPath : trimmed.slice(cut + 1);
+}
+
+/**
+ * Group videos by the folder that directly contains them. Every folder with
+ * at least one video becomes its own entry — subfolders included.
+ */
+function groupByFolder(videos) {
+  const map = new Map();
+  for (const v of videos) {
+    const dir = parentDir(v.path);
+    let folder = map.get(dir);
+    if (!folder) {
+      folder = { path: dir, name: folderName(dir), location: parentDir(dir), count: 0, size_bytes: 0, latest: 0 };
+      map.set(dir, folder);
+    }
+    folder.count += 1;
+    folder.size_bytes += v.size_bytes || 0;
+    folder.latest = Math.max(folder.latest, v.modified_timestamp || 0);
+  }
+  return [...map.values()];
+}
+
+/**
+ * Open a folder: show only the videos directly inside it.
+ */
+export function openFolder(path) {
+  currentFolder = path;
+  applyFilterAndSort();
+  window.scrollTo({ top: 0 });
+}
+
+/**
+ * Go back to the home page (folder cards).
+ */
+export function closeFolder() {
+  currentFolder = null;
+  applyFilterAndSort();
+}
+
+/**
+ * The folder currently open, or null on the home page.
+ */
+export function getCurrentFolder() {
+  return currentFolder;
+}
 
 /**
  * Set the full video list and re-render.
@@ -94,39 +163,66 @@ export function getFilter() {
 export function applyFilterAndSort() {
   const query = (document.getElementById('search-input').value || '').toLowerCase().trim();
 
-  // Start with all or favorites
-  let source = currentFilter === 'favorites'
-    ? allVideos.filter(v => v.is_favorite)
-    : allVideos;
-
-  // Apply search filter
-  if (query) {
-    filteredVideos = source.filter(v =>
-      v.name.toLowerCase().includes(query) ||
-      v.folder.toLowerCase().includes(query)
-    );
-  } else {
-    filteredVideos = [...source];
+  // If the open folder no longer has any videos (deleted, rescanned), go home.
+  if (currentFolder && !allVideos.some(v => parentDir(v.path) === currentFolder)) {
+    currentFolder = null;
   }
 
-  // Sort
-  filteredVideos.sort((a, b) => {
-    let cmp = 0;
-    switch (currentSort.field) {
-      case 'name':
-        cmp = a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-        break;
-      case 'date':
-        cmp = a.modified_timestamp - b.modified_timestamp;
-        break;
-      case 'size':
-        cmp = a.size_bytes - b.size_bytes;
-        break;
-    }
-    return currentSort.dir === 'asc' ? cmp : -cmp;
+  // Pick what to show:
+  // - Favorites tab           -> all favorite videos, flat
+  // - Inside a folder         -> that folder's videos
+  // - Searching from home     -> matching videos from every folder
+  // - Otherwise (home page)   -> one card per folder
+  let source;
+  if (currentFilter === 'favorites') {
+    displayMode = 'videos';
+    source = allVideos.filter(v => v.is_favorite);
+  } else if (currentFolder) {
+    displayMode = 'videos';
+    source = allVideos.filter(v => parentDir(v.path) === currentFolder);
+  } else if (query) {
+    displayMode = 'videos';
+    source = allVideos;
+  } else {
+    displayMode = 'folders';
+    filteredFolders = sortItems(groupByFolder(allVideos), {
+      name: f => f.name,
+      date: f => f.latest,
+      size: f => f.size_bytes,
+    });
+    render();
+    return;
+  }
+
+  filteredVideos = query
+    ? source.filter(v =>
+        v.name.toLowerCase().includes(query) ||
+        v.folder.toLowerCase().includes(query))
+    : [...source];
+
+  filteredVideos = sortItems(filteredVideos, {
+    name: v => v.name,
+    date: v => v.modified_timestamp,
+    size: v => v.size_bytes,
   });
 
   render();
+}
+
+/**
+ * Sort videos or folders by the current sort field/direction.
+ * `keys` maps each sort field to a function that reads that value.
+ */
+function sortItems(items, keys) {
+  const key = keys[currentSort.field] || keys.name;
+  return items.sort((a, b) => {
+    const x = key(a);
+    const y = key(b);
+    const cmp = typeof x === 'string'
+      ? x.localeCompare(y, undefined, { sensitivity: 'base', numeric: true })
+      : x - y;
+    return currentSort.dir === 'asc' ? cmp : -cmp;
+  });
 }
 
 /**
@@ -249,15 +345,15 @@ function render() {
   // Update count
   const query = (document.getElementById('search-input').value || '').trim();
   const favCount = allVideos.filter(v => v.is_favorite).length;
+  const plural = (n, word) => `${n} ${word}${n !== 1 ? 's' : ''}`;
 
-  if (filteredVideos.length > 0) {
-    videoCount.textContent = `${filteredVideos.length} video${filteredVideos.length !== 1 ? 's' : ''}`;
-    if (query) {
-      videoCount.textContent += ` found`;
-    }
+  if (displayMode === 'folders') {
+    videoCount.textContent = `${plural(filteredFolders.length, 'folder')} · ${plural(allVideos.length, 'video')}`;
   } else {
-    videoCount.textContent = '0 videos';
+    videoCount.textContent = plural(filteredVideos.length, 'video') + (query ? ' found' : '');
   }
+
+  updateBreadcrumb();
 
   // Update favorites tab count
   const favBtn = document.getElementById('filter-favorites');
@@ -276,7 +372,8 @@ function render() {
     return;
   }
 
-  if (filteredVideos.length === 0) {
+  const itemCount = displayMode === 'folders' ? filteredFolders.length : filteredVideos.length;
+  if (itemCount === 0) {
     grid.classList.add('hidden');
     emptyState.classList.add('hidden');
     noResultsState.classList.remove('hidden');
@@ -288,7 +385,12 @@ function render() {
   noResultsState.classList.add('hidden');
   grid.classList.remove('hidden');
 
-  // Build cards
+  if (displayMode === 'folders') {
+    grid.innerHTML = filteredFolders.map(buildFolderCard).join('');
+    return;
+  }
+
+  // Build video cards
   grid.innerHTML = filteredVideos.map((video, index) => `
     <div class="video-card" data-index="${index}" data-path="${escapeAttr(video.path)}" title="${escapeAttr(video.name)}">
       <button class="fav-btn${video.is_favorite ? ' active' : ''}" data-fav-path="${escapeAttr(video.path)}" aria-label="Toggle favorite" title="Toggle favorite">
@@ -327,6 +429,53 @@ function render() {
       </div>
     </div>
   `).join('');
+}
+
+/**
+ * One card on the home page, representing a folder that holds videos.
+ */
+function buildFolderCard(folder) {
+  return `
+    <div class="video-card folder-card" data-folder="${escapeAttr(folder.path)}" title="${escapeAttr(folder.path)}">
+      <div class="video-card-icon folder-card-icon">
+        <svg viewBox="0 0 24 24" width="40" height="40" fill="currentColor" stroke="none">
+          <path d="M10 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-8l-2-2z"/>
+        </svg>
+        <span class="folder-card-count">${folder.count}</span>
+      </div>
+      <div class="video-card-info">
+        <div class="video-card-name">${escapeHtml(folder.name)}</div>
+        <div class="video-card-meta">
+          <span class="video-card-meta-item">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="5 3 19 12 5 21 5 3"/>
+            </svg>
+            ${folder.count} video${folder.count !== 1 ? 's' : ''} · ${formatSize(folder.size_bytes)}
+          </span>
+          ${folder.location ? `
+          <span class="video-card-meta-item">
+            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>
+            </svg>
+            in ${escapeHtml(folder.location)}
+          </span>` : ''}
+        </div>
+      </div>
+    </div>`;
+}
+
+/**
+ * Show the "← All Folders › Name" bar while a folder is open.
+ */
+function updateBreadcrumb() {
+  const bar = document.getElementById('folder-breadcrumb');
+  if (!bar) return;
+  const inFolder = displayMode === 'videos' && currentFolder && currentFilter === 'all';
+  bar.classList.toggle('hidden', !inFolder);
+  if (inFolder) {
+    document.getElementById('breadcrumb-name').textContent = folderName(currentFolder);
+    document.getElementById('breadcrumb-path').textContent = currentFolder;
+  }
 }
 
 /**
