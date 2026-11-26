@@ -73,6 +73,7 @@ fn main() {
             commands::save_settings,
             commands::pick_vlc_binary,
             commands::open_external_url,
+            commands::show_in_folder,
             commands::wait_and_save_snapshot,
             commands::toggle_favorite,
         ])

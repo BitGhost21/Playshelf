@@ -65,6 +65,7 @@ npm run test:rust # backend (cargo test)
 | `Home` / `End` | First / last card |
 | `Esc` / `Backspace` | Back to all folders |
 | `Ctrl + F` | Search |
+| Right-click, `Menu` key or `Shift + F10` | More options: Play, Favorite, Show in Explorer, Copy path |
 
 ## Where your data is stored
 

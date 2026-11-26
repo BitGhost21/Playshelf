@@ -140,6 +140,19 @@ pub fn open_external_url(app: AppHandle, url: String) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+/// Open the system file manager (Explorer / Finder / Files) with the given
+/// video or folder selected. Only existing paths are accepted.
+#[tauri::command]
+pub fn show_in_folder(app: AppHandle, path: String) -> Result<(), String> {
+    use tauri_plugin_opener::OpenerExt;
+    if !std::path::Path::new(&path).exists() {
+        return Err("That file or folder no longer exists".to_string());
+    }
+    app.opener()
+        .reveal_item_in_dir(&path)
+        .map_err(|e| format!("Could not open the folder: {}", e))
+}
+
 /// Save app settings to disk.
 #[tauri::command]
 pub fn save_settings(app: AppHandle, settings: Settings) -> Result<(), String> {

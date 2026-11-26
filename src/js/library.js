@@ -348,8 +348,13 @@ function render() {
   noResultsState.classList.add('hidden');
   grid.classList.remove('hidden');
 
+  // Re-rendering replaces every card, which would drop keyboard focus
+  // (e.g. after toggling a favorite). Remember it and put it back.
+  const restoreFocus = rememberFocus(grid);
+
   if (displayMode === 'folders') {
     grid.innerHTML = filteredFolders.map(buildFolderCard).join('');
+    restoreFocus();
     return;
   }
 
@@ -400,6 +405,27 @@ function render() {
       </div>
     </div>
   `).join('');
+  restoreFocus();
+}
+
+/**
+ * Note which card (or its heart button) has keyboard focus inside `grid`.
+ * Returns a function that focuses the matching element after a re-render.
+ */
+function rememberFocus(grid) {
+  const active = document.activeElement;
+  const card = active?.closest?.('.video-card');
+  if (!card || !grid.contains(card)) return () => {};
+
+  const selector = card.dataset.folder
+    ? `.folder-card[data-folder="${CSS.escape(card.dataset.folder)}"]`
+    : `.video-card[data-path="${CSS.escape(card.dataset.path)}"]`;
+  const onHeart = active.classList.contains('fav-btn');
+
+  return () => {
+    const again = grid.querySelector(selector);
+    (onHeart ? again?.querySelector('.fav-btn') : again)?.focus({ preventScroll: true });
+  };
 }
 
 /**

@@ -22,6 +22,7 @@ import {
   applyDensity
 } from './settings.js';
 import { invoke, showToast } from './utils.js';
+import { initContextMenu } from './contextmenu.js';
 
 // ---- VLC Banner ----
 
@@ -247,18 +248,28 @@ function initFavoriteClicks() {
     const videoPath = favBtn.dataset.favPath;
     if (!videoPath) return;
 
-    try {
-      const newState = await invoke('toggle_favorite', { videoPath });
-      updateVideo(videoPath, { is_favorite: newState });
-
+    if (await toggleFavorite(videoPath)) {
       // Micro-animation: pulse the heart
       favBtn.classList.add('pulse');
       setTimeout(() => favBtn.classList.remove('pulse'), 300);
-    } catch (err) {
-      console.error('Failed to toggle favorite:', err);
-      showToast('Failed to update favorite', 'error');
     }
   });
+}
+
+/**
+ * Flip a video's favorite flag (saved by Rust) and update the card.
+ * Used by the heart button and the right-click menu. Returns true on success.
+ */
+async function toggleFavorite(videoPath) {
+  try {
+    const newState = await invoke('toggle_favorite', { videoPath });
+    updateVideo(videoPath, { is_favorite: newState });
+    return true;
+  } catch (err) {
+    console.error('Failed to toggle favorite:', err);
+    showToast('Failed to update favorite', 'error');
+    return false;
+  }
 }
 
 // ---- Invisible Background Snapshot Handler ----
@@ -405,13 +416,14 @@ function backToFolders() {
   if (from) focusCard(`.folder-card[data-folder="${CSS.escape(from)}"]`);
 }
 
-/** Focus a card (after the grid re-renders), falling back to the first card. */
+/**
+ * Focus a card, falling back to the first card. The grid re-renders
+ * synchronously when a folder opens or closes, so the card exists already.
+ */
 function focusCard(selector) {
-  requestAnimationFrame(() => {
-    const grid = document.getElementById('video-grid');
-    const card = (selector && grid.querySelector(selector)) || grid.querySelector('.video-card');
-    card?.focus();
-  });
+  const grid = document.getElementById('video-grid');
+  const card = (selector && grid.querySelector(selector)) || grid.querySelector('.video-card');
+  card?.focus();
 }
 
 function initFolderNavigation() {
@@ -594,6 +606,15 @@ async function initApp() {
   initFolderNavigation();
   initKeyboardNavigation();
   initFavoriteClicks();
+  initContextMenu({
+    onPlay: playVideo,
+    onOpenFolder: (path) => {
+      openFolder(path);
+      focusCard(null);
+    },
+    onToggleFavorite: toggleFavorite,
+    isFavorite: (path) => !!getVideos().find(v => v.path === path)?.is_favorite,
+  });
   initPermissionModal();
   initWatcherEvents();
 
