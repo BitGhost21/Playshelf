@@ -299,18 +299,29 @@ function assetUrl(filePath) {
 /**
  * Build the thumbnail/icon section of a video card.
  */
+// Hover overlay on every video card. When VLC is missing, CSS (html.vlc-missing)
+// swaps the orange play button for a "VLC not found" notice.
+const PLAY_OVERLAY = `
+  <div class="play-overlay">
+    <div class="play-btn-circle">
+      <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" stroke="none">
+        <polygon points="6 3 20 12 6 21 6 3"/>
+      </svg>
+    </div>
+    <div class="play-unavailable">
+      <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+      </svg>
+      <span>VLC not found</span>
+    </div>
+  </div>`;
+
 function buildCardIcon(video) {
   if (video.thumbnail_path) {
     return `
       <div class="video-card-icon has-thumbnail">
         <img src="${escapeAttr(assetUrl(video.thumbnail_path))}" alt="" loading="lazy" />
-        <div class="play-overlay">
-          <div class="play-btn-circle">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" stroke="none">
-              <polygon points="6 3 20 12 6 21 6 3"/>
-            </svg>
-          </div>
-        </div>
+        ${PLAY_OVERLAY}
       </div>`;
   }
 
@@ -319,13 +330,7 @@ function buildCardIcon(video) {
       <svg viewBox="0 0 24 24" width="32" height="32" fill="none" stroke="currentColor" stroke-width="1.5">
         <polygon points="5 3 19 12 5 21 5 3"/>
       </svg>
-      <div class="play-overlay">
-        <div class="play-btn-circle">
-          <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" stroke="none">
-            <polygon points="6 3 20 12 6 21 6 3"/>
-          </svg>
-        </div>
-      </div>
+      ${PLAY_OVERLAY}
     </div>`;
 }
 

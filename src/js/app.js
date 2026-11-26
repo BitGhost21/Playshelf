@@ -34,6 +34,9 @@ function updateVlcBanner() {
   const settings = getSettings();
   vlcPath = settings.vlc_path;
 
+  // Mark Play as unavailable on every card while VLC is missing (see main.css)
+  document.documentElement.classList.toggle('vlc-missing', !vlcPath);
+
   if (vlcPath || bannerDismissed) {
     banner.classList.add('hidden');
   } else {
@@ -98,7 +101,7 @@ async function playVideo(filePath) {
   if (!vlcPath) {
     bannerDismissed = false;
     updateVlcBanner();
-    showToast('VLC not found. Please install or locate VLC first.', 'error');
+    showToast('Playback needs VLC. Install it or click "Browse for VLC" in the banner above.', 'error');
     return;
   }
 

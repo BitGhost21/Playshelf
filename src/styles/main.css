@@ -870,6 +870,42 @@ body {
   margin-left: 2px;
 }
 
+/* ---- Play unavailable (VLC not found) ---- */
+.play-unavailable {
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.vlc-missing .play-btn-circle {
+  display: none;
+}
+
+.vlc-missing .play-unavailable {
+  display: flex;
+}
+
+.vlc-missing .video-card:not(.folder-card) {
+  cursor: not-allowed;
+}
+
+/* No room for the label in the small list-view icon: show just the symbol */
+.video-grid.list-view .play-unavailable {
+  padding: 4px;
+  background: transparent;
+}
+
+.video-grid.list-view .play-unavailable span {
+  display: none;
+}
+
 .video-card-info {
   display: flex;
   flex-direction: column;
