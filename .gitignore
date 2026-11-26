@@ -1,0 +1,25 @@
+# Node / npm
+node_modules/
+
+# Rust / Cargo build output
+src-tauri/target/
+target/
+
+# Tauri generated files (regenerated on every build)
+src-tauri/gen/schemas/
+
+# AI agent / tool scratch folders
+.kilo/
+
+# OS junk
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Editor folders
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
