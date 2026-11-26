@@ -233,6 +233,14 @@ export async function markInitialScanDone() {
 }
 
 /**
+ * Remember the video last launched from the app (for the "Last opened" tag).
+ */
+export async function saveLastPlayed(path) {
+  settings.last_played_path = path;
+  await saveSettings();
+}
+
+/**
  * Update the library statistics display in the settings panel.
  */
 export function updateLibraryStats(count, sizeBytes) {

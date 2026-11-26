@@ -10,7 +10,7 @@
 import {
   setVideos, getVideos, applyFilterAndSort, setSort, getSort,
   setView, setFilter, getFilter, showLoading, updateVideo, applyLibraryChanges,
-  openFolder, closeFolder, getCurrentFolder
+  openFolder, closeFolder, getCurrentFolder, setLastPlayed
 } from './library.js';
 import {
   initSettings,
@@ -18,6 +18,7 @@ import {
   setVlcPath,
   setAutoDetect,
   markInitialScanDone,
+  saveLastPlayed,
   updateLibraryStats,
   applyDensity
 } from './settings.js';
@@ -127,6 +128,10 @@ async function playVideo(filePath) {
       filePath,
       extraArgs,
     });
+
+    // "Last opened" tag: what this app launched (we don't track VLC itself)
+    setLastPlayed(filePath);
+    saveLastPlayed(filePath);
 
     if (needsThumbnail) {
       captureInvisibleSnapshot(filePath, vlcPath);
@@ -632,6 +637,7 @@ async function initApp() {
     if (cached && cached.length > 0) {
       cachedCount = cached.length;
       setVideos(cached);
+      setLastPlayed(getSettings().last_played_path);
       const totalBytes = cached.reduce((acc, v) => acc + (v.size_bytes || 0), 0);
       updateLibraryStats(cached.length, totalBytes);
     }

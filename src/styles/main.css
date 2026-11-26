@@ -882,6 +882,43 @@ body {
   margin-left: 2px;
 }
 
+/* ---- "Last opened" tag (video last launched from this app) ---- */
+.last-opened-tag {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-contrast);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  box-shadow: 0 2px 8px var(--accent-glow);
+  pointer-events: none;
+}
+
+.video-card.last-opened {
+  border-color: var(--accent-border);
+}
+
+/* List view: no room for the tag, so highlight the row instead */
+.video-grid.list-view .last-opened-tag {
+  display: none;
+}
+
+.video-grid.list-view .video-card.last-opened {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.video-grid.list-view .video-card.last-opened .video-card-name {
+  color: var(--accent);
+}
+
 /* ---- Video length ---- */
 /* Grid: small dark pill in the thumbnail's bottom-right corner */
 .duration-badge {

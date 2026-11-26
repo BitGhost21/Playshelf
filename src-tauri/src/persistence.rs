@@ -52,6 +52,10 @@ pub struct Settings {
     /// Whether user has completed or dismissed the initial storage scan prompt
     #[serde(default)]
     pub has_completed_initial_scan: bool,
+    /// The video most recently launched from this app (for the "Last opened"
+    /// tag). Only what the app itself launched — nothing is read back from VLC.
+    #[serde(default)]
+    pub last_played_path: Option<String>,
 }
 
 fn default_true() -> bool {
@@ -79,6 +83,7 @@ impl Default for Settings {
             min_file_size_mb: 0,
             card_density: "comfortable".to_string(),
             has_completed_initial_scan: false,
+            last_played_path: None,
         }
     }
 }

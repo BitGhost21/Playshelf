@@ -30,6 +30,23 @@ let currentView = 'grid'; // 'grid' | 'list'
 let currentFilter = 'all'; // 'all' | 'favorites'
 let currentFolder = null; // null = home page (folder cards); otherwise a folder path
 let displayMode = 'folders'; // what render() shows: 'folders' | 'videos'
+let lastPlayedPath = null; // video last launched from the app ("Last opened" tag)
+
+const LAST_OPENED_TAG = `
+  <span class="last-opened-tag" title="The video you last opened from this app">
+    <svg viewBox="0 0 24 24" width="10" height="10" fill="currentColor" stroke="none">
+      <polygon points="6 3 20 12 6 21 6 3"/>
+    </svg>
+    Last opened
+  </span>`;
+
+/**
+ * Mark which video was last launched from the app, and redraw.
+ */
+export function setLastPlayed(path) {
+  lastPlayedPath = path || null;
+  applyFilterAndSort();
+}
 
 /**
  * Open a folder: show only the videos directly inside it.
@@ -268,6 +285,7 @@ const PLAY_OVERLAY = `
   </div>`;
 
 function buildCardIcon(video) {
+  const tag = video.path === lastPlayedPath ? LAST_OPENED_TAG : '';
   // Length badge in the corner of the thumbnail (grid view)
   const duration = video.duration_secs
     ? `<span class="duration-badge">${formatDuration(video.duration_secs)}</span>`
@@ -278,6 +296,7 @@ function buildCardIcon(video) {
       <div class="video-card-icon has-thumbnail">
         <img src="${escapeAttr(assetUrl(video.thumbnail_path))}" alt="" loading="lazy" />
         ${duration}
+        ${tag}
         ${PLAY_OVERLAY}
       </div>`;
   }
@@ -288,6 +307,7 @@ function buildCardIcon(video) {
         <polygon points="5 3 19 12 5 21 5 3"/>
       </svg>
       ${duration}
+      ${tag}
       ${PLAY_OVERLAY}
     </div>`;
 }
@@ -360,7 +380,7 @@ function render() {
 
   // Build video cards
   grid.innerHTML = filteredVideos.map((video, index) => `
-    <div class="video-card" data-index="${index}" data-path="${escapeAttr(video.path)}" title="${escapeAttr(video.name)}" tabindex="0" role="button" aria-label="Play ${escapeAttr(video.name)}">
+    <div class="video-card${video.path === lastPlayedPath ? ' last-opened' : ''}" data-index="${index}" data-path="${escapeAttr(video.path)}" title="${escapeAttr(video.name)}" tabindex="0" role="button" aria-label="Play ${escapeAttr(video.name)}">
       <button class="fav-btn${video.is_favorite ? ' active' : ''}" data-fav-path="${escapeAttr(video.path)}" aria-label="Toggle favorite" title="Toggle favorite">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="${video.is_favorite ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
           <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
@@ -428,17 +448,23 @@ function rememberFocus(grid) {
   };
 }
 
+/** Is the last-opened video directly inside this folder? */
+function folderHasLastOpened(folder) {
+  return !!lastPlayedPath && parentDir(lastPlayedPath) === folder.path;
+}
+
 /**
  * One card on the home page, representing a folder that holds videos.
  */
 function buildFolderCard(folder) {
   return `
-    <div class="video-card folder-card" data-folder="${escapeAttr(folder.path)}" title="${escapeAttr(folder.path)}" tabindex="0" role="button" aria-label="Open folder ${escapeAttr(folder.name)}, ${folder.count} video${folder.count !== 1 ? 's' : ''}">
+    <div class="video-card folder-card${folderHasLastOpened(folder) ? ' last-opened' : ''}" data-folder="${escapeAttr(folder.path)}" title="${escapeAttr(folder.path)}" tabindex="0" role="button" aria-label="Open folder ${escapeAttr(folder.name)}, ${folder.count} video${folder.count !== 1 ? 's' : ''}">
       <div class="video-card-icon folder-card-icon">
         <svg viewBox="0 0 24 24" width="40" height="40" fill="currentColor" stroke="none">
           <path d="M10 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-8l-2-2z"/>
         </svg>
         <span class="folder-card-count">${folder.count}</span>
+        ${folderHasLastOpened(folder) ? LAST_OPENED_TAG : ''}
       </div>
       <div class="video-card-info">
         <div class="video-card-name">${escapeHtml(folder.name)}</div>

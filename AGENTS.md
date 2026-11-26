@@ -77,12 +77,16 @@ a non-technical user within seconds of opening it.
 - **Quality badges** — `metadata.rs` reads resolution from MP4/MOV and
   MKV/WebM headers during scanning and shows a 4K/1080p/720p badge.
   Other formats simply show no badge.
+- **"Last opened" tag** — marks the single video most recently launched
+  *from this app* (saved as `last_played_path` in settings). It is not a
+  "now playing" indicator: nothing is read back from VLC, so it doesn't
+  know when VLC closes or switches videos. No history list.
 
 ## Explicitly Out of Scope (future ideas, not current tasks)
 
 - ffmpeg-based thumbnail generation or bundling
 - Sorting beyond name/date/size
-- Recently played / watch history
+- Recently played lists / watch history (beyond the single "Last opened" tag)
 - Any UI framework migration (React etc.)
 - Any playback control beyond "launch VLC with this file"
 
