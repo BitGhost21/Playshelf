@@ -448,23 +448,18 @@ function rememberFocus(grid) {
   };
 }
 
-/** Is the last-opened video directly inside this folder? */
-function folderHasLastOpened(folder) {
-  return !!lastPlayedPath && parentDir(lastPlayedPath) === folder.path;
-}
-
 /**
  * One card on the home page, representing a folder that holds videos.
+ * (The video count is shown in the details below the icon; the
+ * "Last opened" tag only appears on video cards.)
  */
 function buildFolderCard(folder) {
   return `
-    <div class="video-card folder-card${folderHasLastOpened(folder) ? ' last-opened' : ''}" data-folder="${escapeAttr(folder.path)}" title="${escapeAttr(folder.path)}" tabindex="0" role="button" aria-label="Open folder ${escapeAttr(folder.name)}, ${folder.count} video${folder.count !== 1 ? 's' : ''}">
+    <div class="video-card folder-card" data-folder="${escapeAttr(folder.path)}" title="${escapeAttr(folder.path)}" tabindex="0" role="button" aria-label="Open folder ${escapeAttr(folder.name)}, ${folder.count} video${folder.count !== 1 ? 's' : ''}">
       <div class="video-card-icon folder-card-icon">
         <svg viewBox="0 0 24 24" width="40" height="40" fill="currentColor" stroke="none">
           <path d="M10 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-8l-2-2z"/>
         </svg>
-        <span class="folder-card-count">${folder.count}</span>
-        ${folderHasLastOpened(folder) ? LAST_OPENED_TAG : ''}
       </div>
       <div class="video-card-info">
         <div class="video-card-name">${escapeHtml(folder.name)}</div>
