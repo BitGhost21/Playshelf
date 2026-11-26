@@ -4,12 +4,22 @@
 //
 // Reads and writes library.json and settings.json to the app's
 // local data directory. Uses serde_json for serialization.
+//
+// library.json has ONE owner: this module. Every change goes through
+// `update_library`, which holds a lock for the whole read-modify-write so
+// two changes (e.g. a finished thumbnail and a rescan) can never overwrite
+// each other. Files are written atomically (temp file + rename), so a crash
+// mid-save can't leave a half-written file behind.
 
 use crate::scanner::VideoFile;
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
+
+/// Serialises every read-modify-write of library.json.
+static LIBRARY_LOCK: Mutex<()> = Mutex::new(());
 
 /// App settings persisted to disk.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -129,17 +139,34 @@ pub fn load_library(app: &AppHandle) -> Result<Vec<VideoFile>, String> {
     }
 }
 
-/// Save the video library to disk.
-pub fn save_library(app: &AppHandle, videos: &[VideoFile]) -> Result<(), String> {
-    let path = get_data_dir(app)?.join("library.json");
-
-    let data = serde_json::to_string_pretty(videos)
+/// Change the saved library safely: loads it, lets `change` edit it, and
+/// saves it again — all while holding the library lock, so concurrent
+/// changes are applied one after another instead of overwriting each other.
+/// Returns whatever `change` returns.
+pub fn update_library<R>(
+    app: &AppHandle,
+    change: impl FnOnce(&mut Vec<VideoFile>) -> R,
+) -> Result<R, String> {
+    // A panic in another update must not lock the library forever.
+    let _guard = LIBRARY_LOCK.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    let mut videos = load_library(app)?;
+    let result = change(&mut videos);
+    let data = serde_json::to_string(&videos)
         .map_err(|e| format!("Could not serialize library: {}", e))?;
+    write_atomic(&get_data_dir(app)?.join("library.json"), &data)?;
+    Ok(result)
+}
 
-    fs::write(&path, data)
-        .map_err(|e| format!("Could not write library.json: {}", e))?;
-
-    Ok(())
+/// Write a file so readers only ever see the old or the new contents:
+/// write a temp file next to it, then rename it over the original.
+fn write_atomic(path: &Path, data: &str) -> Result<(), String> {
+    let tmp = path.with_extension("json.tmp");
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    fs::write(&tmp, data).map_err(|e| format!("Could not write {}: {}", name, e))?;
+    fs::rename(&tmp, path).map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        format!("Could not save {}: {}", name, e)
+    })
 }
 
 /// Load settings from disk.
@@ -172,8 +199,5 @@ pub fn save_settings(app: &AppHandle, settings: &Settings) -> Result<(), String>
     let data = serde_json::to_string_pretty(settings)
         .map_err(|e| format!("Could not serialize settings: {}", e))?;
 
-    fs::write(&path, data)
-        .map_err(|e| format!("Could not write settings.json: {}", e))?;
-
-    Ok(())
+    write_atomic(&path, &data)
 }

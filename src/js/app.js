@@ -9,7 +9,7 @@
 
 import {
   setVideos, getVideos, applyFilterAndSort, setSort, getSort,
-  setView, setFilter, getFilter, showLoading, updateVideo, addVideo, removeVideo,
+  setView, setFilter, getFilter, showLoading, updateVideo, applyLibraryChanges,
   openFolder, closeFolder, getCurrentFolder
 } from './library.js';
 import {
@@ -279,18 +279,15 @@ async function captureInvisibleSnapshot(videoPath, vlcPath) {
     }
   }
 
+  // Thumbnails are a quiet background extra: the card simply updates when one
+  // is ready, and failures only go to the console (no notifications).
   try {
     const thumbPath = await invoke('wait_and_save_snapshot', { vlcPath, videoPath });
     if (thumbPath) {
-      // Seamlessly update the card in the library
       updateVideo(videoPath, { thumbnail_path: thumbPath });
-      showToast('Thumbnail generated', 'success');
-    } else {
-      showToast('Thumbnail generation failed', 'error');
     }
   } catch (err) {
-    console.error(`Snapshot failed for ${videoPath}:`, err);
-    showToast(`Thumbnail error: ${err}`, 'error');
+    console.warn(`Thumbnail not generated for ${videoPath}:`, err);
   } finally {
     pendingSnapshots.delete(videoPath);
     if (card) {
@@ -329,7 +326,8 @@ async function runScan() {
   if (folders.length === 0) {
     setVideos([]);
     updateLibraryStats(0, 0);
-    await invoke('save_library', { videos: [] }).catch(() => {});
+    // Scanning nothing saves an empty library (Rust owns library.json)
+    await invoke('scan_folders', { folders: [], minSizeMb: 0 }).catch(() => {});
     showToast('No folders to scan. Add a folder or turn on auto-detect in Settings.', 'info');
     return;
   }
@@ -350,25 +348,9 @@ async function runScan() {
 
   try {
     const minSizeMb = settings.min_file_size_mb || 0;
+    // Rust scans, keeps favorites/thumbnails, saves library.json and returns it
     const videos = await invoke('scan_folders', { folders, minSizeMb });
-
-    // Preserve favorites from existing library data
-    const existing = getVideos();
-    const favMap = new Map();
-    const thumbMap = new Map();
-    for (const v of existing) {
-      if (v.is_favorite) favMap.set(v.path, true);
-      if (v.thumbnail_path) thumbMap.set(v.path, v.thumbnail_path);
-    }
-    for (const v of videos) {
-      if (favMap.has(v.path)) v.is_favorite = true;
-      if (thumbMap.has(v.path)) v.thumbnail_path = thumbMap.get(v.path);
-    }
-
     setVideos(videos);
-
-    // Save to cache
-    await invoke('save_library', { videos });
 
     const totalBytes = videos.reduce((acc, v) => acc + (v.size_bytes || 0), 0);
     updateLibraryStats(videos.length, totalBytes);
@@ -433,30 +415,20 @@ function initWatcherEvents() {
   const listen = window.__TAURI__?.event?.listen;
   if (!listen) return;
 
-  listen('library:file-added', (event) => {
-    const { video } = event.payload;
-    if (video) {
-      addVideo(video);
-      showToast(`New video: ${video.name}`, 'info');
+  // One event per burst of file changes. Rust has already saved them to
+  // library.json, so here we only update the screen (one render, one toast).
+  listen('library:changed', (event) => {
+    const { added = [], removed = [], new_count = 0 } = event.payload || {};
+    applyLibraryChanges(added, removed);
 
-      // Save updated library
-      invoke('save_library', { videos: getVideos() }).catch((e) => {
-        console.error('Failed to save library:', e);
-        showToast('Failed to save library changes', 'error');
-      });
-    }
-  });
+    const all = getVideos();
+    updateLibraryStats(all.length, all.reduce((acc, v) => acc + (v.size_bytes || 0), 0));
 
-  listen('library:file-removed', (event) => {
-    const { path } = event.payload;
-    if (path) {
-      removeVideo(path);
-
-      // Save updated library
-      invoke('save_library', { videos: getVideos() }).catch((e) => {
-        console.error('Failed to save library:', e);
-        showToast('Failed to save library changes', 'error');
-      });
+    if (new_count === 1) {
+      const fresh = added.find(v => v) || {};
+      showToast(`New video: ${fresh.name || 'added'}`, 'info');
+    } else if (new_count > 1) {
+      showToast(`${new_count} new videos added`, 'info');
     }
   });
 }

@@ -11,18 +11,27 @@ use crate::scanner::VideoFile;
 use crate::{persistence, platform, scanner, watcher};
 use tauri::{AppHandle, Manager};
 
-/// Scan the given folders for video files.
+/// Scan the given folders for video files, save the result as the library
+/// (keeping favorites and thumbnails) and return it.
 /// Runs on a background thread so a large scan never freezes the window.
 #[tauri::command]
 pub async fn scan_folders(
+    app: AppHandle,
     folders: Vec<String>,
     min_size_mb: Option<u64>,
 ) -> Result<Vec<VideoFile>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        scanner::scan_folders(&folders, min_size_mb.unwrap_or(0))
+        let scanned = scanner::scan_folders(&folders, min_size_mb.unwrap_or(0));
+        // Merge with the library as it is *now* (not as it was when the scan
+        // started), so a favorite toggled during a long scan isn't lost.
+        persistence::update_library(&app, |library| {
+            let merged = scanner::keep_user_data(scanned, library);
+            *library = merged.clone();
+            merged
+        })
     })
     .await
-    .map_err(|e| format!("Scan failed: {}", e))
+    .map_err(|e| format!("Scan failed: {}", e))?
 }
 
 /// Get the default places to scan: ~/Videos, ~/Downloads and other storage drives.
@@ -92,12 +101,6 @@ pub fn load_library(app: AppHandle) -> Result<Vec<VideoFile>, String> {
     persistence::load_library(&app)
 }
 
-/// Save the video library to disk (cache scan results).
-#[tauri::command]
-pub fn save_library(app: AppHandle, videos: Vec<VideoFile>) -> Result<(), String> {
-    persistence::save_library(&app, &videos)
-}
-
 /// Clear the video library cache from disk and wipe cached thumbnails.
 #[tauri::command]
 pub fn clear_library(app: AppHandle) -> Result<(), String> {
@@ -105,7 +108,7 @@ pub fn clear_library(app: AppHandle) -> Result<(), String> {
     if let Ok(data_dir) = app.path().app_local_data_dir() {
         let _ = thumbnails::clear_thumbnail_cache(&data_dir);
     }
-    persistence::save_library(&app, &[])
+    persistence::update_library(&app, |library| library.clear())
 }
 
 /// Load app settings from disk.
@@ -167,15 +170,11 @@ pub async fn wait_and_save_snapshot(
     .map_err(|e| format!("Snapshot task panicked: {}", e))??;
 
     if let Some(ref path) = thumb_path {
-        if let Ok(mut videos) = persistence::load_library(&app) {
-            for v in videos.iter_mut() {
-                if v.path == video_path {
-                    v.thumbnail_path = Some(path.clone());
-                    break;
-                }
+        persistence::update_library(&app, |library| {
+            if let Some(v) = library.iter_mut().find(|v| v.path == video_path) {
+                v.thumbnail_path = Some(path.clone());
             }
-            let _ = persistence::save_library(&app, &videos);
-        }
+        })?;
     }
 
     Ok(thumb_path)
@@ -185,17 +184,13 @@ pub async fn wait_and_save_snapshot(
 /// Returns the new favorite state (true = favorited, false = unfavorited).
 #[tauri::command]
 pub fn toggle_favorite(app: AppHandle, video_path: String) -> Result<bool, String> {
-    let mut videos = persistence::load_library(&app)?;
-
-    let mut new_state = false;
-    for video in videos.iter_mut() {
-        if video.path == video_path {
-            video.is_favorite = !video.is_favorite;
-            new_state = video.is_favorite;
-            break;
+    persistence::update_library(&app, |library| {
+        match library.iter_mut().find(|v| v.path == video_path) {
+            Some(video) => {
+                video.is_favorite = !video.is_favorite;
+                video.is_favorite
+            }
+            None => false,
         }
-    }
-
-    persistence::save_library(&app, &videos)?;
-    Ok(new_state)
+    })
 }

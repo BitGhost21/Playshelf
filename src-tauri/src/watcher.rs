@@ -6,7 +6,8 @@
 // renamed video files and emits Tauri events so the frontend
 // can update the library in real time without manual rescanning.
 
-use crate::scanner::{build_video_file, is_video_file, VideoFile};
+use crate::persistence;
+use crate::scanner::{build_video_file, is_video_file, keep_user_data, VideoFile};
 use notify::RecursiveMode;
 use notify_debouncer_mini::{new_debouncer, DebouncedEventKind};
 use std::path::Path;
@@ -14,16 +15,15 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
-/// Payload emitted when a new video file is detected.
+/// Payload of the `library:changed` event: one per burst of file changes.
 #[derive(Debug, Clone, serde::Serialize)]
-pub struct FileAddedPayload {
-    pub video: VideoFile,
-}
-
-/// Payload emitted when a video file is removed.
-#[derive(Debug, Clone, serde::Serialize)]
-pub struct FileRemovedPayload {
-    pub path: String,
+pub struct LibraryChangedPayload {
+    /// Videos that were added or modified (already saved to library.json).
+    pub added: Vec<VideoFile>,
+    /// Paths of videos that were deleted or moved away.
+    pub removed: Vec<String>,
+    /// How many of `added` are brand-new (not just modified).
+    pub new_count: usize,
 }
 
 /// Handle for a running file watcher. Drop it to stop watching.
@@ -57,34 +57,44 @@ pub fn start_watcher(
             Err(_) => return,
         };
 
+        // Collect the whole burst first (e.g. 50 files copied at once)...
+        let mut added: Vec<VideoFile> = Vec::new();
+        let mut removed: Vec<String> = Vec::new();
         for event in events {
-            let path = event.path;
-            let path_str = path.to_string_lossy().to_string();
-
-            // Only process video files
-            if !is_video_file(&path) {
+            // Continuous events fire during long copies; the final Any event follows
+            if event.kind != DebouncedEventKind::Any || !is_video_file(&event.path) {
                 continue;
             }
-
-            match event.kind {
-                DebouncedEventKind::Any => {
-                    if path.exists() && path.is_file() {
-                        // File created or modified — emit as added
-                        if let Some(video) = build_video_file(&path) {
-                            let _ = app.emit("library:file-added", FileAddedPayload { video });
-                        }
-                    } else {
-                        // File removed
-                        let _ = app.emit("library:file-removed", FileRemovedPayload { path: path_str });
-                    }
+            if event.path.is_file() {
+                if let Some(video) = build_video_file(&event.path) {
+                    added.push(video);
                 }
-                DebouncedEventKind::AnyContinuous => {
-                    // Continuous events during bulk operations — skip to avoid noise
-                }
-                _ => {
-                    // Future variants — ignore gracefully
-                }
+            } else {
+                removed.push(event.path.to_string_lossy().to_string());
             }
+        }
+        if added.is_empty() && removed.is_empty() {
+            return;
+        }
+
+        // ...then apply it to the library in ONE locked update and ONE event.
+        let update = persistence::update_library(&app, |library| {
+            library.retain(|v| !removed.contains(&v.path));
+            // A "new" file may just be a modified one: keep its favorite/thumbnail
+            let added = keep_user_data(added, library);
+            let new_count = added
+                .iter()
+                .filter(|a| !library.iter().any(|v| v.path == a.path))
+                .count();
+            library.retain(|v| !added.iter().any(|a| a.path == v.path));
+            library.extend(added.iter().cloned());
+            LibraryChangedPayload { added, removed: removed.clone(), new_count }
+        });
+        match update {
+            Ok(payload) => {
+                let _ = app.emit("library:changed", payload);
+            }
+            Err(e) => eprintln!("Watcher could not update the library: {}", e),
         }
     })
     .map_err(|e| format!("Failed to create file watcher: {}", e))?;

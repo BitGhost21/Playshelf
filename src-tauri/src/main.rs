@@ -68,7 +68,6 @@ fn main() {
             commands::detect_vlc,
             commands::launch_vlc,
             commands::load_library,
-            commands::save_library,
             commands::clear_library,
             commands::load_settings,
             commands::save_settings,

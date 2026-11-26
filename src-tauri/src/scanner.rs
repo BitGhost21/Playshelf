@@ -120,6 +120,20 @@ pub fn scan_folders(folders: &[String], min_size_mb: u64) -> Vec<VideoFile> {
     videos
 }
 
+/// Carry the user's own data (favorite flag, thumbnail) from the saved
+/// library over to freshly scanned entries with the same path.
+pub fn keep_user_data(mut scanned: Vec<VideoFile>, saved: &[VideoFile]) -> Vec<VideoFile> {
+    let saved_by_path: std::collections::HashMap<&str, &VideoFile> =
+        saved.iter().map(|v| (v.path.as_str(), v)).collect();
+    for video in &mut scanned {
+        if let Some(old) = saved_by_path.get(video.path.as_str()) {
+            video.is_favorite = old.is_favorite;
+            video.thumbnail_path = old.thumbnail_path.clone();
+        }
+    }
+    scanned
+}
+
 /// True if the path has one of the supported video extensions.
 pub fn is_video_file(path: &Path) -> bool {
     path.extension()

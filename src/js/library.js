@@ -124,21 +124,13 @@ export function updateVideo(path, updates) {
 }
 
 /**
- * Add a video to the library (e.g. from file watcher).
+ * Apply a whole burst of file-watcher changes with a single re-render.
+ * @param {Array} added - New or modified videos (replace any with the same path)
+ * @param {Array<string>} removed - Paths of deleted videos
  */
-export function addVideo(video) {
-  // Avoid duplicates
-  if (!allVideos.find(v => v.path === video.path)) {
-    allVideos.push(video);
-    applyFilterAndSort();
-  }
-}
-
-/**
- * Remove a video from the library by path (e.g. from file watcher).
- */
-export function removeVideo(path) {
-  allVideos = allVideos.filter(v => v.path !== path);
+export function applyLibraryChanges(added, removed) {
+  const drop = new Set([...removed, ...added.map(v => v.path)]);
+  allVideos = allVideos.filter(v => !drop.has(v.path)).concat(added);
   applyFilterAndSort();
 }
 
