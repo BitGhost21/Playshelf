@@ -28,6 +28,7 @@ let onClearCacheRequested = null;
 let onAutoDetectRequested = null;
 let onFoldersChanged = null;
 let onDefaultViewChosen = null;
+let sessionTheme = null; // 'dark' | 'light' set by the header toggle (not saved)
 
 /**
  * Initialize the settings module.
@@ -344,6 +345,7 @@ function bindEvents() {
   document.getElementById('theme-dark')?.addEventListener('click', () => setTheme('dark'));
   document.getElementById('theme-light')?.addEventListener('click', () => setTheme('light'));
   document.getElementById('theme-system')?.addEventListener('click', () => setTheme('system'));
+  document.getElementById('theme-toggle')?.addEventListener('click', toggleTheme);
 
   // "System" theme follows Windows/macOS dark mode live
   window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
@@ -451,19 +453,38 @@ async function updateVlcStatus() {
  */
 async function setTheme(theme) {
   settings.theme = theme;
+  sessionTheme = null; // choosing a default in Settings ends any quick switch
   applyTheme(theme);
   await saveSettings();
+}
+
+/**
+ * Quick dark/light switch from the header button. Applies to this session
+ * only — the default theme in Settings is what the app opens with.
+ */
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme');
+  sessionTheme = current === 'dark' ? 'light' : 'dark';
+  applyTheme(settings.theme);
 }
 
 /**
  * Apply a theme to the document.
  */
 function applyTheme(theme) {
-  // "system" resolves to dark or light from the OS setting
-  const resolved = theme === 'system'
+  // A header quick switch wins; otherwise "system" follows the OS setting
+  const resolved = sessionTheme || (theme === 'system'
     ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
-    : theme;
+    : theme);
   document.documentElement.setAttribute('data-theme', resolved);
+
+  // Header button describes what it will switch *to*
+  const toggle = document.getElementById('theme-toggle');
+  if (toggle) {
+    const label = resolved === 'dark' ? 'Switch to light theme' : 'Switch to dark theme';
+    toggle.title = label;
+    toggle.setAttribute('aria-label', label);
+  }
 
   document.querySelectorAll('.theme-tile').forEach(tile => {
     const selected = tile.dataset.themeOption === theme;

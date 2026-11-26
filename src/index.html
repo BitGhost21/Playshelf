@@ -83,6 +83,16 @@
           </svg>
           Rescan
         </button>
+        <!-- Quick dark/light switch for this session; the saved default lives in Settings -->
+        <button id="theme-toggle" class="btn btn-icon theme-toggle" title="Switch to light theme" aria-label="Switch to light theme">
+          <svg class="theme-icon-sun" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <circle cx="12" cy="12" r="4"/>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+          </svg>
+          <svg class="theme-icon-moon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1111.21 3 7 7 0 0021 12.79z"/>
+          </svg>
+        </button>
         <button id="settings-btn" class="btn btn-icon" title="Settings" aria-label="Open settings">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
             <circle cx="12" cy="12" r="3"/>
@@ -335,7 +345,7 @@
         <!-- Appearance -->
         <section class="settings-section">
           <h3 class="settings-section-title">Appearance</h3>
-          <div class="theme-tiles" role="radiogroup" aria-label="Theme">
+          <div class="theme-tiles" role="radiogroup" aria-label="Default theme">
             <button id="theme-dark" class="theme-tile" data-theme-option="dark" role="radio">
               <span class="theme-preview theme-preview-dark"><span></span><span></span><span></span></span>
               <span class="theme-tile-label">Dark</span>
@@ -349,6 +359,7 @@
               <span class="theme-tile-label">System</span>
             </button>
           </div>
+          <p class="settings-hint">Default theme when the app opens. Use the sun/moon button in the header to switch quickly.</p>
         </section>
 
         <!-- Storage -->

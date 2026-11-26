@@ -487,6 +487,27 @@ body {
   background: var(--accent-subtle);
 }
 
+/* Header theme toggle: sun in dark mode (switch to light), moon in light */
+.theme-toggle svg {
+  transition: transform var(--transition-normal) var(--ease-out);
+}
+
+.theme-toggle:hover svg {
+  transform: rotate(-20deg);
+}
+
+[data-theme="dark"] .theme-icon-moon,
+[data-theme="light"] .theme-icon-sun {
+  display: none;
+}
+
+/* Small helper line under a settings group */
+.settings-hint {
+  margin: 8px 4px 0;
+  font-size: 0.75rem;
+  color: var(--text-tertiary);
+}
+
 .btn-sort {
   padding: 5px 10px;
   font-size: 0.75rem;
