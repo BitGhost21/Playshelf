@@ -737,6 +737,18 @@ body {
   transform: translateY(0);
 }
 
+/* Keyboard focus (Tab / arrow keys): orange border + ring, and show the
+   play overlay just like on hover */
+.video-card:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+
+.video-card:focus-visible .play-overlay {
+  opacity: 1;
+}
+
 /* Favorite button on card */
 .fav-btn {
   position: absolute;

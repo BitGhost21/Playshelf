@@ -389,7 +389,7 @@ function render() {
 
   // Build video cards
   grid.innerHTML = filteredVideos.map((video, index) => `
-    <div class="video-card" data-index="${index}" data-path="${escapeAttr(video.path)}" title="${escapeAttr(video.name)}">
+    <div class="video-card" data-index="${index}" data-path="${escapeAttr(video.path)}" title="${escapeAttr(video.name)}" tabindex="0" role="button" aria-label="Play ${escapeAttr(video.name)}">
       <button class="fav-btn${video.is_favorite ? ' active' : ''}" data-fav-path="${escapeAttr(video.path)}" aria-label="Toggle favorite" title="Toggle favorite">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="${video.is_favorite ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
           <path d="M20.84 4.61a5.5 5.5 0 00-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 00-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 000-7.78z"/>
@@ -433,7 +433,7 @@ function render() {
  */
 function buildFolderCard(folder) {
   return `
-    <div class="video-card folder-card" data-folder="${escapeAttr(folder.path)}" title="${escapeAttr(folder.path)}">
+    <div class="video-card folder-card" data-folder="${escapeAttr(folder.path)}" title="${escapeAttr(folder.path)}" tabindex="0" role="button" aria-label="Open folder ${escapeAttr(folder.name)}, ${folder.count} video${folder.count !== 1 ? 's' : ''}">
       <div class="video-card-icon folder-card-icon">
         <svg viewBox="0 0 24 24" width="40" height="40" fill="currentColor" stroke="none">
           <path d="M10 4H4a2 2 0 00-2 2v12a2 2 0 002 2h16a2 2 0 002-2V8a2 2 0 00-2-2h-8l-2-2z"/>

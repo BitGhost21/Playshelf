@@ -222,7 +222,7 @@ function initFilterTabs() {
 
   allBtn?.addEventListener('click', () => {
     // Clicking "Folders" while it's already active goes back to the home page
-    if (getFilter() === 'all') closeFolder();
+    if (getFilter() === 'all') backToFolders();
     setFilter('all');
     allBtn.classList.add('active');
     favBtn.classList.remove('active');
@@ -395,8 +395,27 @@ function initCardClicks() {
 
 // ---- Folder Navigation ----
 
+/**
+ * Go back to the folder list and put keyboard focus on the folder we came
+ * from, so keyboard users don't lose their place.
+ */
+function backToFolders() {
+  const from = getCurrentFolder();
+  closeFolder();
+  if (from) focusCard(`.folder-card[data-folder="${CSS.escape(from)}"]`);
+}
+
+/** Focus a card (after the grid re-renders), falling back to the first card. */
+function focusCard(selector) {
+  requestAnimationFrame(() => {
+    const grid = document.getElementById('video-grid');
+    const card = (selector && grid.querySelector(selector)) || grid.querySelector('.video-card');
+    card?.focus();
+  });
+}
+
 function initFolderNavigation() {
-  document.getElementById('folder-back')?.addEventListener('click', closeFolder);
+  document.getElementById('folder-back')?.addEventListener('click', backToFolders);
 
   // Esc or Backspace goes back to all folders (but not while typing in a box)
   document.addEventListener('keydown', (e) => {
@@ -405,7 +424,62 @@ function initFolderNavigation() {
     const overlayOpen = !document.getElementById('settings-overlay')?.classList.contains('hidden');
     if (typing || overlayOpen || !getCurrentFolder()) return;
     e.preventDefault();
-    closeFolder();
+    backToFolders();
+  });
+}
+
+// ---- Keyboard Navigation ----
+
+/**
+ * Cards are focusable (Tab). On a focused card:
+ *   Enter / Space  -> open the folder or play the video
+ *   Arrow keys     -> move to the neighbouring card (up/down = one row)
+ *   Home / End     -> first / last card
+ * Ctrl+F anywhere jumps to the search box.
+ */
+function initKeyboardNavigation() {
+  const grid = document.getElementById('video-grid');
+
+  grid.addEventListener('keydown', (e) => {
+    const card = e.target.closest?.('.video-card');
+    // Only when the card itself has focus (not e.g. its favorite button)
+    if (!card || e.target !== card) return;
+
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      const wasFolder = card.classList.contains('folder-card');
+      card.click(); // reuses the normal click handling
+      if (wasFolder) focusCard(null); // land on the first video inside
+      return;
+    }
+
+    const cards = [...grid.querySelectorAll('.video-card')];
+    const index = cards.indexOf(card);
+    // Cards per row = how many share the first card's top position
+    const perRow = Math.max(1, cards.filter(c => c.offsetTop === cards[0].offsetTop).length);
+    const target = {
+      ArrowRight: index + 1,
+      ArrowLeft: index - 1,
+      ArrowDown: index + perRow,
+      ArrowUp: index - perRow,
+      Home: 0,
+      End: cards.length - 1,
+    }[e.key];
+
+    if (target === undefined) return;
+    e.preventDefault();
+    const next = cards[Math.min(Math.max(target, 0), cards.length - 1)];
+    next.focus();
+    next.scrollIntoView({ block: 'nearest' });
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      const input = document.getElementById('search-input');
+      input.focus();
+      input.select();
+    }
   });
 }
 
@@ -518,6 +592,7 @@ async function initApp() {
   initFilterTabs();
   initCardClicks();
   initFolderNavigation();
+  initKeyboardNavigation();
   initFavoriteClicks();
   initPermissionModal();
   initWatcherEvents();
