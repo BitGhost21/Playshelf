@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VLC Media Library</title>
-  <link rel="icon" type="image/png" href="assets/logo.png" />
+  <title>Media Library for VLC</title>
+  <link rel="icon" type="image/svg+xml" href="assets/logo.svg" />
   <link rel="stylesheet" href="styles/main.css" />
 </head>
 <body>
@@ -37,8 +37,8 @@
   <header class="app-header">
     <div class="header-left">
       <div class="app-logo">
-        <img src="assets/logo.png" alt="VLC Media Library" class="app-logo-img" width="28" height="28" />
-        <h1 class="app-title">Media Library</h1>
+        <img src="assets/logo.svg" alt="" class="app-logo-img" width="28" height="28" />
+        <h1 class="app-title">Media Library <span class="app-title-suffix">for VLC</span></h1>
       </div>
     </div>
     <div class="header-center">
@@ -251,7 +251,11 @@
           <h3 class="settings-section-title">Playback</h3>
           <div class="settings-group">
             <div id="vlc-path-status" class="vlc-status-card">
-              <img src="assets/logo.png" alt="" class="vlc-status-logo" width="36" height="36" />
+              <span class="vlc-status-logo" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" stroke="none">
+                  <polygon points="7 4 20 12 7 20 7 4"/>
+                </svg>
+              </span>
               <div class="vlc-status-text">
                 <span class="vlc-status-title">
                   <span id="vlc-status-dot" class="vlc-status-dot"></span>
@@ -381,8 +385,8 @@
         </section>
 
         <footer class="settings-about">
-          <img src="assets/logo.png" alt="" width="20" height="20" />
-          <span><strong>VLC Media Library</strong> v2.0.0 · A companion app for VLC</span>
+          <img src="assets/logo.svg" alt="" width="20" height="20" />
+          <span><strong>Media Library for VLC</strong> v2.0.0 · Not affiliated with VideoLAN</span>
         </footer>
       </div>
     </aside>
@@ -399,7 +403,7 @@
         </svg>
       </div>
 
-      <h2 class="permission-title">Welcome to VLC Media Library</h2>
+      <h2 class="permission-title">Welcome to Media Library for VLC</h2>
       <p class="permission-desc">
         Want to find the videos in your media folders and other drives? You can add or remove folders anytime in Settings.
       </p>

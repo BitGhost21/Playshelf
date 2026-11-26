@@ -1,5 +1,5 @@
 // ============================================
-// VLC Media Library — Right-Click Menu
+// Media Library for VLC — Right-Click Menu
 // ============================================
 //
 // Right-click (or the Menu key / Shift+F10 on a focused card) opens a small

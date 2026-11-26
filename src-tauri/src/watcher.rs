@@ -1,5 +1,5 @@
 // ============================================
-// VLC Media Library — File System Watcher
+// Media Library for VLC — File System Watcher
 // ============================================
 //
 // Watches the user's configured folders for new, deleted, or

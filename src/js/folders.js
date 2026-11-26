@@ -1,5 +1,5 @@
 // ============================================
-// VLC Media Library — Folder Helpers
+// Media Library for VLC — Folder Helpers
 // ============================================
 //
 // Pure functions (no DOM, no Tauri) that turn a flat list of videos into

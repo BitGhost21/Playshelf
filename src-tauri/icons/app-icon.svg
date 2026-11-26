@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <!-- Media Library for VLC — app icon (master).
+       Regenerate every platform icon from this file with:
+         npx tauri icon src-tauri/icons/app-icon.svg -->
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FF9A24"/>
+      <stop offset="1" stop-color="#FF7A00"/>
+    </linearGradient>
+    <linearGradient id="front" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#FFF4E8"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Orange rounded tile -->
+  <rect x="32" y="32" width="960" height="960" rx="224" fill="url(#tile)"/>
+
+  <!-- Stack of video cards, moved right by 32 so the stack is centred -->
+  <g transform="translate(32 0)">
+    <rect x="304" y="208" width="464" height="352" rx="72" fill="#FFFFFF" opacity="0.35"/>
+    <rect x="256" y="288" width="512" height="384" rx="80" fill="#FFFFFF" opacity="0.6"/>
+    <!-- soft shadow under the front card -->
+    <rect x="192" y="400" width="576" height="432" rx="88" fill="#B34F00" opacity="0.25"/>
+    <rect x="192" y="384" width="576" height="432" rx="88" fill="url(#front)"/>
+    <!-- play button -->
+    <path d="M424 504 L424 696 Q424 728 452 712 L592 624 Q616 604 592 584 L452 488 Q424 472 424 504 Z" fill="#FF8800"/>
+  </g>
+</svg>

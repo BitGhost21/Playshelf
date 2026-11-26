@@ -1,5 +1,5 @@
 // ============================================
-// VLC Media Library — App Entry Point
+// Media Library for VLC — App Entry Point
 // ============================================
 
 /**
@@ -571,7 +571,7 @@ function checkInitialPermission() {
 // ---- App Init ----
 
 async function initApp() {
-  console.log('Initializing VLC Media Library v2...');
+  console.log('Initializing Media Library for VLC v2...');
 
   // Initialize settings (loads from disk, applies theme, density)
   await initSettings({

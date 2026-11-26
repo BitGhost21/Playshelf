@@ -1,10 +1,12 @@
-# VLC Media Library
+# Media Library for VLC
 
 A simple desktop app that finds the videos already on your computer and shows
 them in one clean library, organised by folder. Click a video and it opens in
 **VLC media player**. This app doesn't play videos itself; VLC does.
 
 Built with [Tauri 2](https://tauri.app) (Rust) and plain HTML/CSS/JavaScript.
+
+> Not affiliated with or endorsed by VideoLAN. VLC is a trademark of VideoLAN.
 
 ## Features
 

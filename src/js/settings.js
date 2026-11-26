@@ -1,5 +1,5 @@
 // ============================================
-// VLC Media Library — Settings Module
+// Media Library for VLC — Settings Module
 // ============================================
 
 /**

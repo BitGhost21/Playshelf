@@ -1,5 +1,5 @@
 // ============================================
-// VLC Media Library — Video Metadata Extraction
+// Media Library for VLC — Video Metadata Extraction
 // ============================================
 //
 // Reads a video's resolution and length from its container headers

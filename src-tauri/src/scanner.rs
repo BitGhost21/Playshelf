@@ -1,5 +1,5 @@
 // ============================================
-// VLC Media Library — Folder Scanner
+// Media Library for VLC — Folder Scanner
 // ============================================
 //
 // Walks a list of directories recursively, filters for video files

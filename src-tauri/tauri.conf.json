@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "VLC Media Library",
+  "productName": "Media Library for VLC",
   "version": "2.0.0",
   "identifier": "com.vlc-media-library.app",
   "build": {
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "VLC Media Library",
+        "title": "Media Library for VLC",
         "url": "index.html",
         "width": 1100,
         "height": 720,

@@ -1,5 +1,5 @@
 /* ============================================
-   VLC Media Library — Design System & Styles
+   Media Library for VLC — Design System & Styles
    ============================================ */
 
 /* ---------- CSS Custom Properties ---------- */
@@ -241,6 +241,12 @@ body {
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--text-primary);
+}
+
+/* "for VLC" after the app name: same line, quieter */
+.app-title-suffix {
+  font-weight: 500;
+  color: var(--text-secondary);
 }
 
 .header-center {
@@ -1367,11 +1373,21 @@ body {
   background: linear-gradient(135deg, var(--accent-subtle), transparent 70%);
 }
 
+/* Neutral play icon for "VLC media player" (not VLC's own cone logo) */
 .vlc-status-logo {
   width: 36px;
   height: 36px;
-  object-fit: contain;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-contrast);
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+}
+
+.vlc-status-logo svg {
+  margin-left: 2px; /* optical centring of the triangle */
 }
 
 .vlc-status-text {

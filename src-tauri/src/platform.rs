@@ -1,5 +1,5 @@
 // ============================================
-// VLC Media Library — Platform-Specific Logic
+// Media Library for VLC — Platform-Specific Logic
 // ============================================
 //
 // Isolates all OS-specific behavior: VLC detection, VLC subprocess

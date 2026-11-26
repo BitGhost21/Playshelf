@@ -1,4 +1,4 @@
-# AGENTS.md — VLC Media Library
+# AGENTS.md — Media Library for VLC
 
 ## Project Overview
 
@@ -109,6 +109,14 @@ third-party tool. Match VLC's established visual language:
 - **Do NOT** try to literally reskin VLC's Qt interface or copy its exact
   layout/menus — this is a visual "family resemblance" (colors, tone,
   simplicity), not a pixel clone.
+- **Branding / trademarks**: never use VLC's traffic-cone logo or any
+  VideoLAN artwork (it's their trademark). The app's own icon is the
+  orange "stacked videos" tile; its master file is
+  `src-tauri/icons/app-icon.svg` (regenerate all sizes with
+  `npx tauri icon src-tauri/icons/app-icon.svg`), and `src/assets/logo.svg`
+  is the in-app copy. Keep "Not affiliated with VideoLAN" in the About line.
+- **Name**: "Media Library for VLC" is a working name — a final name is
+  still to be decided before public release.
 
 ## VLC Detection & Missing-VLC Handling
 

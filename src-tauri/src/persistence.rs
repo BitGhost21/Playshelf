@@ -1,5 +1,5 @@
 // ============================================
-// VLC Media Library — Persistence Module
+// Media Library for VLC — Persistence Module
 // ============================================
 //
 // Reads and writes library.json and settings.json to the app's

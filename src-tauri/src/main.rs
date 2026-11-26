@@ -1,5 +1,5 @@
 // ============================================
-// VLC Media Library — Main Entry Point
+// Media Library for VLC — Main Entry Point
 // ============================================
 //
 // Registers all Tauri commands and plugins, then launches the app.
@@ -78,5 +78,5 @@ fn main() {
             commands::toggle_favorite,
         ])
         .run(tauri::generate_context!())
-        .expect("error while running VLC Media Library");
+        .expect("error while running Media Library for VLC");
 }
