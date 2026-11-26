@@ -9,6 +9,8 @@
 use sha2::{Digest, Sha256};
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
+use std::time::{Duration, Instant};
 
 /// Default thumbnail dimensions (width × height).
 const THUMB_WIDTH: u32 = 320;
@@ -33,20 +35,22 @@ fn cache_filename(video_path: &str) -> String {
     format!("{:x}.jpg", hash)
 }
 
-use std::process::Command;
+/// How long a headless VLC may run before we give up on it (e.g. a broken file).
+const VLC_TIMEOUT: Duration = Duration::from_secs(20);
 
-/// Generate a thumbnail at 5 seconds using a 100% invisible headless VLC process.
-/// With --vout=dummy and --avcodec-hw=none, NO window or popup ever appears on screen,
-/// and it finishes in ~1-2 seconds without causing stutter on the user's active playback.
+/// Generate a thumbnail with a hidden, headless VLC process (no window, no
+/// audio, no hardware decoding) and cache it as a small JPEG.
+///
+/// Robustness rules:
+/// - The previous thumbnail is only replaced once a new one is ready, so a
+///   failed attempt never loses an existing thumbnail.
+/// - VLC gets `VLC_TIMEOUT` to finish; a hung VLC is killed.
+/// - Videos shorter than 5 seconds fall back to their first frame.
 pub fn generate_invisible_snapshot(
     vlc_path: &str,
     video_path: &str,
     thumb_cache_dir: &Path,
 ) -> Result<Option<String>, String> {
-    let cache_name = cache_filename(video_path);
-    let cached_path = thumb_cache_dir.join(&cache_name);
-    let _ = fs::remove_file(&cached_path);
-
     if !Path::new(vlc_path).exists() {
         return Err("VLC executable not found".to_string());
     }
@@ -54,75 +58,98 @@ pub fn generate_invisible_snapshot(
         return Err("Video file not found".to_string());
     }
 
-    let temp_prefix = format!("vlcsnap_{}_", &cache_name[..8]);
+    let cache_name = cache_filename(video_path);
+    let cached_path = thumb_cache_dir.join(&cache_name);
+    let prefix = format!("vlcsnap_{}", &cache_name[..16]);
+    let raw_frame = thumb_cache_dir.join(format!("{}.png", prefix));
 
-    let mut cmd = Command::new(vlc_path);
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x08000000); // CREATE_NO_WINDOW
+    // Try 5 seconds in (skips black intros); short clips fall back to 0s.
+    let mut captured = false;
+    for start_secs in [5, 0] {
+        let _ = fs::remove_file(&raw_frame);
+        capture_frame(vlc_path, video_path, thumb_cache_dir, &prefix, start_secs)?;
+        if is_usable_frame(&raw_frame) {
+            captured = true;
+            break;
+        }
+    }
+    if !captured {
+        cleanup(thumb_cache_dir, &prefix);
+        return Err("VLC could not capture a frame from this video".to_string());
     }
 
-    let output = cmd
+    // Write the JPEG next to the final file, then swap it in.
+    let tmp_jpeg = thumb_cache_dir.join(format!("{}.tmp.jpg", prefix));
+    let result = downscale_to_jpeg(&raw_frame, &tmp_jpeg, THUMB_WIDTH, THUMB_HEIGHT)
+        .and_then(|_| {
+            fs::rename(&tmp_jpeg, &cached_path)
+                .map_err(|e| format!("Could not save thumbnail: {}", e))
+        });
+    cleanup(thumb_cache_dir, &prefix);
+    result.map(|_| Some(cached_path.to_string_lossy().to_string()))
+}
+
+/// Run headless VLC once to write a single PNG frame taken `start_secs` in.
+fn capture_frame(
+    vlc_path: &str,
+    video_path: &str,
+    out_dir: &Path,
+    prefix: &str,
+    start_secs: u32,
+) -> Result<(), String> {
+    let mut child = crate::platform::background_command(vlc_path)
         .args([
             "--no-one-instance",
-            "-I", "dummy",
+            "-I",
+            "dummy",
             "--dummy-quiet",
             "--no-audio",
             "--vout=dummy",
             "--avcodec-hw=none",
             "--video-filter=scene",
             "--scene-format=png",
-            &format!("--scene-prefix={}", temp_prefix),
-            &format!("--scene-path={}", thumb_cache_dir.to_string_lossy()),
+            &format!("--scene-prefix={}", prefix),
+            &format!("--scene-path={}", out_dir.to_string_lossy()),
             "--scene-ratio=1",
             "--scene-replace",
-            "--start-time=5",
-            "--stop-time=6",
+            &format!("--start-time={}", start_secs),
+            &format!("--stop-time={}", start_secs + 1),
             video_path,
             "vlc://quit",
         ])
-        .output()
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .spawn()
         .map_err(|e| format!("Failed to run headless VLC: {}", e))?;
 
-    if !output.status.success() {
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        eprintln!("VLC stderr: {}", stderr);
-        return Err(format!("VLC process failed with exit code: {:?}", output.status.code()));
-    }
-
-    let raw_frame = thumb_cache_dir.join(format!("{}.png", temp_prefix));
-
-    // Wait up to 8 seconds for VLC to flush the frame to disk
-    for _ in 0..40 {
-        if raw_frame.exists() && fs::metadata(&raw_frame).map(|m| m.len() > 1000).unwrap_or(false) {
-            break;
-        }
-        std::thread::sleep(std::time::Duration::from_millis(200));
-    }
-
-    if !raw_frame.exists() || fs::metadata(&raw_frame).map(|m| m.len() < 1000).unwrap_or(true) {
-        let _ = fs::remove_file(&raw_frame);
-        return Err("VLC did not generate snapshot within timeout period".to_string());
-    }
-
-    match downscale_to_jpeg(&raw_frame, &cached_path, THUMB_WIDTH, THUMB_HEIGHT) {
-        Ok(_) => {
-            let _ = fs::remove_file(&raw_frame);
-            let swp = thumb_cache_dir.join(format!("{}.png.swp", temp_prefix));
-            let _ = fs::remove_file(&swp);
-            Ok(Some(cached_path.to_string_lossy().to_string()))
-        }
-        Err(e) => {
-            let _ = fs::remove_file(&raw_frame);
-            let swp = thumb_cache_dir.join(format!("{}.png.swp", temp_prefix));
-            let _ = fs::remove_file(&swp);
-            eprintln!("Failed to downscale snapshot: {}", e);
-            Err(format!("Failed to downscale snapshot: {}", e))
+    // Wait for VLC to exit (it writes the frame before quitting), with a limit.
+    let deadline = Instant::now() + VLC_TIMEOUT;
+    loop {
+        match child.try_wait() {
+            Ok(Some(_status)) => return Ok(()),
+            Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(100)),
+            Ok(None) => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return Err("VLC took too long to capture a thumbnail".to_string());
+            }
+            Err(e) => return Err(format!("Lost track of headless VLC: {}", e)),
         }
     }
 }
 
+/// A frame file exists and isn't a tiny/empty stub.
+fn is_usable_frame(path: &Path) -> bool {
+    fs::metadata(path).map(|m| m.len() > 1000).unwrap_or(false)
+}
+
+/// Remove the temporary files a capture leaves behind.
+fn cleanup(dir: &Path, prefix: &str) {
+    for name in [format!("{}.png", prefix), format!("{}.png.swp", prefix), format!("{}.tmp.jpg", prefix)] {
+        let _ = fs::remove_file(dir.join(name));
+    }
+}
 /// Downscale an image file to the target dimensions and save as JPEG.
 fn downscale_to_jpeg(
     input: &Path,
@@ -157,4 +184,55 @@ pub fn clear_thumbnail_cache(app_data_dir: &Path) -> Result<(), String> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // These need a real VLC install, so they're skipped by default.
+    // Run with:  VLCML_TEST_VIDEO=<path to a short video> cargo test -- --ignored
+    fn vlc() -> Option<String> {
+        crate::platform::detect_vlc()
+    }
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("vlcml-thumb-{}-{}", name, std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    #[ignore]
+    fn creates_a_thumbnail_for_a_real_video() {
+        let (Some(vlc), Ok(video)) = (vlc(), std::env::var("VLCML_TEST_VIDEO")) else {
+            eprintln!("skipped: needs VLC and VLCML_TEST_VIDEO");
+            return;
+        };
+        let dir = temp_dir("real");
+        let thumb = generate_invisible_snapshot(&vlc, &video, &dir).unwrap().unwrap();
+        let img = image::open(&thumb).unwrap();
+        assert_eq!((img.width(), img.height()), (THUMB_WIDTH, THUMB_HEIGHT));
+        // Only the final JPEG is left behind
+        assert_eq!(fs::read_dir(&dir).unwrap().count(), 1);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    #[ignore]
+    fn failed_attempt_keeps_the_existing_thumbnail() {
+        let Some(vlc) = vlc() else { return };
+        let dir = temp_dir("keep");
+        let broken = dir.join("broken.mp4");
+        fs::write(&broken, b"not really a video").unwrap();
+        let broken = broken.to_string_lossy().to_string();
+
+        let existing = dir.join(cache_filename(&broken));
+        fs::write(&existing, b"old thumbnail").unwrap();
+
+        assert!(generate_invisible_snapshot(&vlc, &broken, &dir).is_err());
+        assert_eq!(fs::read(&existing).unwrap(), b"old thumbnail");
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

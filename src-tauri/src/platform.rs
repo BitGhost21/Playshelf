@@ -84,6 +84,21 @@ fn list_mount_dirs(roots: &[&str]) -> Vec<String> {
     drives
 }
 
+/// A `Command` for a helper process that should run invisibly in the
+/// background (e.g. headless VLC for thumbnails). On Windows this stops a
+/// console window from flashing up.
+pub fn background_command(program: &str) -> Command {
+    #[allow(unused_mut)]
+    let mut cmd = Command::new(program);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd
+}
+
 /// Attempt to auto-detect VLC's install path on the current platform.
 /// Returns `Some(path)` if found, `None` otherwise.
 pub fn detect_vlc() -> Option<String> {
