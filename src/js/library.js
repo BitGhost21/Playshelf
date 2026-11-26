@@ -7,6 +7,19 @@
  * sorting, view toggling (grid vs list), and favorites filtering.
  */
 
+import { escapeHtml, escapeAttr } from './utils.js';
+
+// If a cached thumbnail is missing or broken, fall back to the placeholder icon.
+// (A listener instead of an inline onerror="" attribute, which the CSP blocks.)
+// 'error' events don't bubble, so listen in the capture phase.
+document.getElementById('video-grid')?.addEventListener('error', (e) => {
+  const img = e.target;
+  if (img.tagName === 'IMG') {
+    img.parentElement?.classList.remove('has-thumbnail');
+    img.remove();
+  }
+}, true);
+
 // Current state
 let allVideos = [];
 let filteredVideos = [];
@@ -194,8 +207,7 @@ function buildCardIcon(video) {
   if (video.thumbnail_path) {
     return `
       <div class="video-card-icon has-thumbnail">
-        <img src="${assetUrl(video.thumbnail_path)}" alt="" loading="lazy"
-             onerror="this.parentElement.classList.remove('has-thumbnail');this.remove();" />
+        <img src="${escapeAttr(assetUrl(video.thumbnail_path))}" alt="" loading="lazy" />
         <div class="play-overlay">
           <div class="play-btn-circle">
             <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" stroke="none">
@@ -327,28 +339,6 @@ export function showLoading() {
   document.getElementById('video-grid').classList.add('hidden');
 }
 
-/**
- * Escape HTML for safe rendering.
- */
-function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
-
-/**
- * Escape a string for use in an HTML attribute.
- */
-function escapeAttr(str) {
-  return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-}
-
-/**
- * Get quality badge text from video resolution.
- * @param {number|null} width - Video width in pixels
- * @param {number|null} height - Video height in pixels
- * @returns {string|null} - Quality label (e.g., "4K", "1080p") or null
- */
 /**
  * Get quality badge text from video resolution.
  * @param {number|null} width - Video width in pixels

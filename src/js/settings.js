@@ -4,29 +4,21 @@
 
 /**
  * Manages the settings panel UI: watched folders, VLC path,
- * playback preferences (fullscreen, single-instance),
- * library filters (recursive, min size), appearance, and cache management.
+ * playback preferences (fullscreen, one video at a time),
+ * library filters (min size), appearance, and cache management.
  */
 
-// Import showToast from app.js (will be available in global scope)
-const showToast = window.showToast || (() => {});
-
-const getInvoke = () => window.__TAURI__?.core?.invoke;
-async function invoke(cmd, args) {
-  const fn = getInvoke();
-  if (!fn) throw new Error(`Tauri IPC not available for ${cmd}`);
-  return fn(cmd, args);
-}
+import { invoke, showToast, escapeHtml, escapeAttr } from './utils.js';
 
 let settings = {
   watched_folders: [],
+  auto_detect_folders: true,
   vlc_path: null,
   theme: 'dark',
   vlc_fullscreen: false,
   vlc_single_instance: true,
   default_view: 'grid',
   min_file_size_mb: 0,
-  recursive_scan: true,
   card_density: 'comfortable',
 };
 
@@ -34,6 +26,7 @@ let onSettingsChanged = null;
 let onRescanRequested = null;
 let onClearCacheRequested = null;
 let onAutoDetectRequested = null;
+let onFoldersChanged = null;
 
 /**
  * Initialize the settings module.
@@ -42,12 +35,14 @@ let onAutoDetectRequested = null;
  * @param {Function} opts.onRescan - Callback when user clicks Rescan in settings
  * @param {Function} opts.onClearCache - Callback when user clicks Clear Cache in settings
  * @param {Function} opts.onAutoDetect - Callback when user clicks Auto-Detect All
+ * @param {Function} opts.onFoldersChanged - Callback after the user adds/removes a watched folder
  */
 export async function initSettings(opts = {}) {
   onSettingsChanged = opts.onChanged || null;
   onRescanRequested = opts.onRescan || null;
   onClearCacheRequested = opts.onClearCache || null;
   onAutoDetectRequested = opts.onAutoDetect || null;
+  onFoldersChanged = opts.onFoldersChanged || null;
 
   // Load saved settings
   try {
@@ -66,6 +61,7 @@ export async function initSettings(opts = {}) {
 
   // Render initial states
   syncControlsToState();
+  renderFolders();
   await updateVlcStatus();
 }
 
@@ -88,9 +84,114 @@ export async function setVlcPath(path) {
 /**
  * Update watched folders in settings.
  */
-export async function setWatchedFolders(folders) {
+async function setWatchedFolders(folders) {
   settings.watched_folders = folders || [];
   await saveSettings();
+  await restartWatcher();
+  renderFolders();
+}
+
+/**
+ * Turn automatic folder/drive detection on or off.
+ */
+export async function setAutoDetect(enabled) {
+  settings.auto_detect_folders = enabled;
+  await saveSettings();
+  await restartWatcher();
+  syncControlsToState();
+  renderFolders();
+}
+
+/**
+ * Point the backend file watcher at the current scan folders
+ * (Rust works out auto-detected + user folders itself).
+ */
+async function restartWatcher() {
+  try {
+    await invoke('restart_watcher');
+  } catch (e) {
+    console.error('Failed to restart file watcher:', e);
+  }
+}
+
+const FOLDER_ICON = `
+  <svg class="folder-item-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+    <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>
+  </svg>`;
+
+/**
+ * Render the folder list: auto-detected places first (no remove button —
+ * use the auto-detect switch), then the user's own folders.
+ */
+async function renderFolders() {
+  const list = document.getElementById('folders-list');
+  if (!list) return;
+
+  let autoFolders = [];
+  if (settings.auto_detect_folders !== false) {
+    try {
+      autoFolders = await invoke('get_default_folders');
+    } catch (e) {
+      console.error('Could not detect default folders:', e);
+    }
+  }
+
+  const autoRows = autoFolders.map(folder => `
+    <div class="folder-item">
+      ${FOLDER_ICON}
+      <span class="folder-item-path" title="${escapeAttr(folder)}">${escapeHtml(folder)}</span>
+      <span class="folder-item-badge">Auto</span>
+    </div>
+  `);
+
+  // User folders (skip ones auto-detect already covers, to avoid duplicates)
+  const userRows = (settings.watched_folders || [])
+    .map((folder, i) => ({ folder, i }))
+    .filter(({ folder }) => !autoFolders.includes(folder))
+    .map(({ folder, i }) => `
+      <div class="folder-item">
+        ${FOLDER_ICON}
+        <span class="folder-item-path" title="${escapeAttr(folder)}">${escapeHtml(folder)}</span>
+        <button class="btn btn-danger-ghost folder-item-remove" data-index="${i}" title="Remove folder" aria-label="Remove folder">
+          <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    `);
+
+  const rows = [...autoRows, ...userRows];
+  list.innerHTML = rows.length > 0
+    ? rows.join('')
+    : '<div class="folders-empty">No folders yet. Add a folder or turn on auto-detect.</div>';
+}
+
+/**
+ * Let the user pick a folder with the native dialog and add it.
+ */
+async function addFolder() {
+  try {
+    const selected = await invoke('pick_folder');
+    if (!selected) return; // user cancelled
+    if (settings.watched_folders.includes(selected)) {
+      showToast('That folder is already in your library', 'info');
+      return;
+    }
+    await setWatchedFolders([...settings.watched_folders, selected]);
+    if (onFoldersChanged) onFoldersChanged();
+  } catch (e) {
+    console.error('Error picking folder:', e);
+    showToast('Could not add folder', 'error');
+  }
+}
+
+/**
+ * Remove a watched folder by its index in the list.
+ */
+async function removeFolder(index) {
+  const folders = settings.watched_folders.filter((_, i) => i !== index);
+  await setWatchedFolders(folders);
+  if (onFoldersChanged) onFoldersChanged();
 }
 
 /**
@@ -118,6 +219,12 @@ export function updateLibraryStats(count, sizeBytes) {
 function syncControlsToState() {
   const fullscreenEl = document.getElementById('setting-vlc-fullscreen');
   if (fullscreenEl) fullscreenEl.checked = !!settings.vlc_fullscreen;
+
+  const autoDetectEl = document.getElementById('setting-auto-detect');
+  if (autoDetectEl) autoDetectEl.checked = settings.auto_detect_folders !== false;
+
+  const singleInstanceEl = document.getElementById('setting-vlc-single-instance');
+  if (singleInstanceEl) singleInstanceEl.checked = settings.vlc_single_instance !== false;
 
   const minSizeEl = document.getElementById('setting-min-size');
   if (minSizeEl) minSizeEl.value = String(settings.min_file_size_mb || 0);
@@ -151,12 +258,31 @@ function bindEvents() {
     if (e.target === e.currentTarget) closeSettings();
   });
 
+  // Auto-detect switch: changes which folders are scanned, so rescan right away
+  document.getElementById('setting-auto-detect')?.addEventListener('change', async (e) => {
+    await setAutoDetect(e.target.checked);
+    if (onFoldersChanged) onFoldersChanged();
+  });
+
+  // Watched folders: add + remove (remove uses event delegation)
+  document.getElementById('add-folder-btn')?.addEventListener('click', addFolder);
+  document.getElementById('folders-list')?.addEventListener('click', (e) => {
+    const btn = e.target.closest('.folder-item-remove');
+    if (btn) removeFolder(parseInt(btn.dataset.index, 10));
+  });
+
   // VLC browse
   document.getElementById('vlc-path-browse')?.addEventListener('click', browseVlc);
 
   // Fullscreen toggle
   document.getElementById('setting-vlc-fullscreen')?.addEventListener('change', async (e) => {
     settings.vlc_fullscreen = e.target.checked;
+    await saveSettings();
+  });
+
+  // One-video-at-a-time toggle
+  document.getElementById('setting-vlc-single-instance')?.addEventListener('change', async (e) => {
+    settings.vlc_single_instance = e.target.checked;
     await saveSettings();
   });
 
@@ -206,6 +332,7 @@ function bindEvents() {
 function openSettings() {
   document.getElementById('settings-overlay').classList.remove('hidden');
   syncControlsToState();
+  renderFolders();
   updateVlcStatus();
 }
 
@@ -344,15 +471,4 @@ function formatBytes(bytes) {
   const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
   const i = Math.floor(Math.log(bytes) / Math.log(k));
   return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
-}
-
-// Utility
-function escapeHtml(str) {
-  const div = document.createElement('div');
-  div.textContent = str;
-  return div.innerHTML;
-}
-
-function escapeAttr(str) {
-  return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }

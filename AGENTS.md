@@ -34,13 +34,18 @@ a non-technical user within seconds of opening it.
 - ✅ VLC control = **launch as subprocess only**. Do NOT implement VLC's
   HTTP remote-control interface. No IPC, no sockets, no "now playing" sync
   back from VLC into the app.
-- ✅ Folder scanning = **both** auto-detected common folders (`~/Videos`,
-  `~/Downloads`, platform equivalents) **and** user-added folders via a
-  folder picker.
-- ✅ Thumbnails = **skipped in v1**. Show a placeholder icon + filename +
-  file size + folder + (duration only if trivially available). Do NOT add
-  ffmpeg/ffprobe bundling or thumbnail generation unless explicitly asked —
-  this was a deliberate complexity-avoidance decision, not a TODO.
+- ✅ Folder scanning = **both** auto-detected places **and** user-added
+  folders via a folder picker. Auto-detected = `~/Videos`, `~/Downloads`
+  (platform equivalents) plus every non-system drive (D:\, E:\, USB drives,
+  `/Volumes/*`, `/media/$USER/*`). They are computed fresh on every scan
+  (`Settings::all_scan_folders`), never copied into `watched_folders`, and can
+  be switched off with the "Find Videos Automatically" setting.
+- ✅ Thumbnails = **VLC-generated, on demand only**. After a video is played,
+  a hidden headless VLC process grabs one frame and it is cached as a small
+  JPEG (`thumbnails.rs`). Videos that were never played show a placeholder
+  icon. Do NOT add ffmpeg/ffprobe bundling or bulk thumbnail generation.
+- ✅ Only **one VLC instance** plays at a time — launching a new video
+  replaces whatever VLC is currently playing (VLC's `--one-instance` flag).
 - ❌ Do not build any video playback UI, seek bar, volume control, or
   player chrome of any kind. Playback is 100% delegated to VLC.
 
@@ -62,12 +67,22 @@ a non-technical user within seconds of opening it.
    auto-scanning every launch.
 6. **Settings screen** — manage watched folders (add/remove), set VLC path.
 
-## Explicitly Out of Scope for v1 (future ideas, not current tasks)
+## Added in v2 (in scope — keep these working)
 
-- Real thumbnail generation (ffmpeg-based)
+- **Thumbnails** — on-demand VLC snapshots, see Scope Decisions above.
+- **File watcher** — `watcher.rs` watches the user's folders and emits
+  `library:file-added` / `library:file-removed` events so the library
+  updates without a manual rescan.
+- **Favorites** — heart toggle on each card plus an All / Favorites filter.
+- **Quality badges** — `metadata.rs` reads resolution from MP4/MOV and
+  MKV/WebM headers during scanning and shows a 4K/1080p/720p badge.
+  Other formats simply show no badge.
+
+## Explicitly Out of Scope (future ideas, not current tasks)
+
+- ffmpeg-based thumbnail generation or bundling
 - Sorting beyond name/date/size
-- Favorites / recently played / watch history
-- Auto-refreshing watch folders (file system watchers)
+- Recently played / watch history
 - Any UI framework migration (React etc.)
 - Any playback control beyond "launch VLC with this file"
 

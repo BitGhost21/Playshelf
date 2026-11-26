@@ -5,7 +5,7 @@
 // Walks a list of directories recursively, filters for video files
 // by extension, and returns metadata for each file found.
 
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Local};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
@@ -64,9 +64,9 @@ const IGNORED_DIRECTORIES: &[&str] = &[
     ".cache",
 ];
 
-/// Scan the given folders for video files with configurable recursive depth and min size.
-/// Skips inaccessible directories gracefully.
-pub fn scan_folders(folders: &[String], recursive: bool, min_size_mb: u64) -> Vec<VideoFile> {
+/// Scan the given folders (and all their subfolders) for video files,
+/// skipping files smaller than `min_size_mb`. Skips inaccessible directories gracefully.
+pub fn scan_folders(folders: &[String], min_size_mb: u64) -> Vec<VideoFile> {
     let mut videos: Vec<VideoFile> = Vec::new();
     let min_bytes = min_size_mb.saturating_mul(1024 * 1024);
 
@@ -76,15 +76,12 @@ pub fn scan_folders(folders: &[String], recursive: bool, min_size_mb: u64) -> Ve
             continue;
         }
 
-        let mut walker = WalkDir::new(folder_path).follow_links(true);
-        if !recursive {
-            walker = walker.max_depth(1);
-        }
-
-        for entry in walker
+        // Don't follow symlinks/junctions: they can loop or jump to other drives.
+        for entry in WalkDir::new(folder_path)
             .into_iter()
             .filter_entry(|e| {
-                if e.file_type().is_dir() {
+                // Only filter subfolders — never the folder the user chose (depth 0).
+                if e.depth() > 0 && e.file_type().is_dir() {
                     let name = e.file_name().to_string_lossy().to_lowercase();
                     if name.starts_with('.') || IGNORED_DIRECTORIES.contains(&name.as_str()) {
                         return false;
@@ -95,90 +92,21 @@ pub fn scan_folders(folders: &[String], recursive: bool, min_size_mb: u64) -> Ve
             .filter_map(|e| e.ok())
         {
             let path = entry.path();
-
-            // Skip directories
-            if !path.is_file() {
+            if !entry.file_type().is_file() || !is_video_file(path) {
                 continue;
             }
 
-            // Check extension
-            let ext = path
-                .extension()
-                .and_then(|e| e.to_str())
-                .map(|e| format!(".{}", e.to_lowercase()))
-                .unwrap_or_default();
-
-            if !VIDEO_EXTENSIONS.contains(&ext.as_str()) {
-                continue;
-            }
-
-            // Check size if minimum size threshold is set
-            let (size_bytes, modified_date, modified_timestamp) = match fs::metadata(path) {
-                Ok(meta) => {
-                    let size = meta.len();
-                    if min_bytes > 0 && size < min_bytes {
-                        continue;
-                    }
-                    let (date_str, timestamp) = match meta.modified() {
-                        Ok(time) => {
-                            let duration = time
-                                .duration_since(UNIX_EPOCH)
-                                .unwrap_or_default();
-                            let secs = duration.as_secs();
-                            let date = format_timestamp(secs);
-                            (date, secs)
-                        }
-                        Err(_) => ("Unknown".to_string(), 0),
-                    };
-                    (size, date_str, timestamp)
+            // Cheap size check first, before parsing any video headers
+            if min_bytes > 0 {
+                match fs::metadata(path) {
+                    Ok(meta) if meta.len() >= min_bytes => {}
+                    _ => continue,
                 }
-                Err(_) => (0, "Unknown".to_string(), 0),
-            };
+            }
 
-            // Gather file name and parent folder name
-            let name = path
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or("unknown")
-                .to_string();
-
-            let folder_name = path
-                .parent()
-                .and_then(|p| p.file_name())
-                .and_then(|n| n.to_str())
-                .unwrap_or("")
-                .to_string();
-
-            let abs_path = path
-                .canonicalize()
-                .unwrap_or_else(|_| path.to_path_buf())
-                .to_string_lossy()
-                .to_string();
-
-            // On Windows, strip the \\?\ prefix from canonicalized paths
-            let abs_path = if abs_path.starts_with(r"\\?\") {
-                abs_path[4..].to_string()
-            } else {
-                abs_path
-            };
-
-            // Extract video resolution (width/height) from metadata
-            let (width, height) = crate::metadata::extract_resolution(path)
-                .map(|(w, h)| (Some(w), Some(h)))
-                .unwrap_or((None, None));
-
-            videos.push(VideoFile {
-                path: abs_path,
-                name,
-                size_bytes,
-                folder: folder_name,
-                modified_date,
-                modified_timestamp,
-                is_favorite: false,
-                thumbnail_path: None,
-                width,
-                height,
-            });
+            if let Some(video) = build_video_file(path) {
+                videos.push(video);
+            }
         }
     }
 
@@ -192,13 +120,78 @@ pub fn scan_folders(folders: &[String], recursive: bool, min_size_mb: u64) -> Ve
     videos
 }
 
-/// Format a UNIX timestamp into a simple date string.
-fn format_timestamp(secs: u64) -> String {
-    match DateTime::from_timestamp(secs as i64, 0) {
-        Some(datetime) => {
-            let local = datetime.with_timezone(&Utc);
-            local.format("%Y-%m-%d").to_string()
+/// True if the path has one of the supported video extensions.
+pub fn is_video_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|e| e.to_str())
+        .map(|e| {
+            let ext = format!(".{}", e.to_lowercase());
+            VIDEO_EXTENSIONS.contains(&ext.as_str())
+        })
+        .unwrap_or(false)
+}
+
+/// Build a VideoFile entry for one file on disk.
+/// Used by both the folder scanner and the file watcher.
+pub fn build_video_file(path: &Path) -> Option<VideoFile> {
+    if !path.is_file() {
+        return None;
+    }
+
+    let name = path.file_name()?.to_string_lossy().to_string();
+
+    let folder = path
+        .parent()
+        .and_then(|p| p.file_name())
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+
+    let (size_bytes, modified_timestamp) = match fs::metadata(path) {
+        Ok(meta) => {
+            let secs = meta
+                .modified()
+                .ok()
+                .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                .map(|d| d.as_secs())
+                .unwrap_or(0);
+            (meta.len(), secs)
         }
-        None => "Unknown".to_string(),
+        Err(_) => (0, 0),
+    };
+
+    let abs_path = path
+        .canonicalize()
+        .unwrap_or_else(|_| path.to_path_buf())
+        .to_string_lossy()
+        .to_string();
+    // On Windows, canonicalize() adds a \\?\ prefix — strip it.
+    let abs_path = abs_path
+        .strip_prefix(r"\\?\")
+        .map(str::to_string)
+        .unwrap_or(abs_path);
+
+    let (width, height) = crate::metadata::extract_resolution(path)
+        .map(|(w, h)| (Some(w), Some(h)))
+        .unwrap_or((None, None));
+
+    Some(VideoFile {
+        path: abs_path,
+        name,
+        size_bytes,
+        folder,
+        modified_date: format_date(modified_timestamp),
+        modified_timestamp,
+        is_favorite: false,
+        thumbnail_path: None,
+        width,
+        height,
+    })
+}
+
+/// Format a UNIX timestamp as a local YYYY-MM-DD date string.
+fn format_date(secs: u64) -> String {
+    match DateTime::from_timestamp(secs as i64, 0) {
+        Some(dt) if secs > 0 => dt.with_timezone(&Local).format("%Y-%m-%d").to_string(),
+        _ => "Unknown".to_string(),
     }
 }

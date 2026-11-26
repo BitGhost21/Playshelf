@@ -6,14 +6,12 @@
 // renamed video files and emits Tauri events so the frontend
 // can update the library in real time without manual rescanning.
 
-use crate::scanner::{VideoFile, VIDEO_EXTENSIONS};
-use chrono::{DateTime, Utc};
+use crate::scanner::{build_video_file, is_video_file, VideoFile};
 use notify::RecursiveMode;
 use notify_debouncer_mini::{new_debouncer, DebouncedEventKind};
-use std::fs;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, UNIX_EPOCH};
+use std::time::Duration;
 use tauri::{AppHandle, Emitter};
 
 /// Payload emitted when a new video file is detected.
@@ -32,6 +30,10 @@ pub struct FileRemovedPayload {
 pub struct WatcherHandle {
     _debouncer: notify_debouncer_mini::Debouncer<notify::RecommendedWatcher>,
 }
+
+/// Tauri managed state holding the active watcher (if any).
+/// Replacing the inner value drops the old watcher, which stops it.
+pub struct WatcherState(pub Mutex<Option<WatcherHandle>>);
 
 /// Start watching the given folders for video file changes.
 /// Returns a WatcherHandle that keeps the watcher alive.
@@ -102,91 +104,3 @@ pub fn start_watcher(
     })
 }
 
-/// Check if a path has a recognized video extension.
-fn is_video_file(path: &Path) -> bool {
-    path.extension()
-        .and_then(|e| e.to_str())
-        .map(|e| {
-            let ext = format!(".{}", e.to_lowercase());
-            VIDEO_EXTENSIONS.contains(&ext.as_str())
-        })
-        .unwrap_or(false)
-}
-
-/// Build a VideoFile struct from a file path (for newly detected files).
-fn build_video_file(path: &Path) -> Option<VideoFile> {
-    if !path.is_file() {
-        return None;
-    }
-
-    let name = path
-        .file_name()
-        .and_then(|n| n.to_str())
-        .unwrap_or("unknown")
-        .to_string();
-
-    let folder = path
-        .parent()
-        .and_then(|p| p.file_name())
-        .and_then(|n| n.to_str())
-        .unwrap_or("")
-        .to_string();
-
-    let (size_bytes, modified_date, modified_timestamp) = match fs::metadata(path) {
-        Ok(meta) => {
-            let size = meta.len();
-            let (date_str, timestamp) = match meta.modified() {
-                Ok(time) => {
-                    let duration = time.duration_since(UNIX_EPOCH).unwrap_or_default();
-                    let secs = duration.as_secs();
-                    (format_date_simple(secs), secs)
-                }
-                Err(_) => ("Unknown".to_string(), 0),
-            };
-            (size, date_str, timestamp)
-        }
-        Err(_) => (0, "Unknown".to_string(), 0),
-    };
-
-    let abs_path = path
-        .canonicalize()
-        .unwrap_or_else(|_| path.to_path_buf())
-        .to_string_lossy()
-        .to_string();
-
-    // Strip Windows \\?\ prefix
-    let abs_path = if abs_path.starts_with(r"\\?\") {
-        abs_path[4..].to_string()
-    } else {
-        abs_path
-    };
-
-    // Extract video resolution (width/height) from metadata
-    let (width, height) = crate::metadata::extract_resolution(path)
-        .map(|(w, h)| (Some(w), Some(h)))
-        .unwrap_or((None, None));
-
-    Some(VideoFile {
-        path: abs_path,
-        name,
-        size_bytes,
-        folder,
-        modified_date,
-        modified_timestamp,
-        is_favorite: false,
-        thumbnail_path: None,
-        width,
-        height,
-    })
-}
-
-/// Simple date formatter (same approach as scanner.rs).
-fn format_date_simple(secs: u64) -> String {
-    match DateTime::from_timestamp(secs as i64, 0) {
-        Some(datetime) => {
-            let local = datetime.with_timezone(&Utc);
-            local.format("%Y-%m-%d").to_string()
-        }
-        None => "Unknown".to_string(),
-    }
-}

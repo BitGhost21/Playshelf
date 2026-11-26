@@ -1,12 +1,8 @@
 {
   "identifier": "default",
-  "description": "Capability for the main window",
+  "description": "Capability for the main window. The frontend only needs core APIs (invoke, events, convertFileSrc); dialogs and opening links are done by Rust commands.",
   "windows": ["main"],
   "permissions": [
-    "core:default",
-    "dialog:default",
-    "dialog:allow-open",
-    "shell:default",
-    "shell:allow-open"
+    "core:default"
   ]
 }

@@ -6,14 +6,6 @@
   <title>VLC Media Library</title>
   <link rel="icon" type="image/png" href="assets/logo.png" />
   <link rel="stylesheet" href="styles/main.css" />
-  <script>
-    window.addEventListener('error', function(e) {
-      console.error('App Global Error:', e.error || e.message);
-    });
-    window.addEventListener('unhandledrejection', function(e) {
-      console.error('Unhandled Promise Rejection:', e.reason);
-    });
-  </script>
 </head>
 <body>
   <!-- VLC Not Found Banner -->
@@ -153,14 +145,14 @@
           <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>
         </svg>
         <h2 class="empty-title">No videos in library</h2>
-        <p class="empty-text">Scan your storage to automatically discover and list your videos.</p>
+        <p class="empty-text">Scan your Videos and Downloads folders and other drives, or add your own folders in Settings.</p>
         <button id="empty-scan-btn" class="btn btn-accent btn-lg">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
             <ellipse cx="12" cy="5" rx="9" ry="3"/>
             <path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/>
             <path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
           </svg>
-          Scan PC for Videos
+          Scan for Videos
         </button>
       </div>
     </div>
@@ -194,6 +186,35 @@
       </div>
 
       <div class="settings-body">
+        <!-- Watched Folders -->
+        <section class="settings-section">
+          <h3 class="settings-section-title">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>
+            </svg>
+            Watched Folders
+          </h3>
+          <div class="settings-row">
+            <div class="settings-row-text">
+              <span class="settings-row-label">Find Videos Automatically</span>
+              <span class="settings-row-sublabel">Scan your Videos and Downloads folders and every other drive (D:, E:, USB drives)</span>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="setting-auto-detect" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+          <div id="folders-list" class="folders-list">
+            <!-- Populated by settings.js -->
+          </div>
+          <button id="add-folder-btn" class="btn btn-outline btn-block">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            Add Folder
+          </button>
+        </section>
+
         <!-- VLC Media Player & Playback Options -->
         <section class="settings-section">
           <h3 class="settings-section-title">
@@ -217,6 +238,17 @@
             </div>
             <label class="toggle-switch">
               <input type="checkbox" id="setting-vlc-fullscreen" />
+              <span class="toggle-slider"></span>
+            </label>
+          </div>
+
+          <div class="settings-row">
+            <div class="settings-row-text">
+              <span class="settings-row-label">One Video at a Time</span>
+              <span class="settings-row-sublabel">Playing a new video replaces the one already open in VLC</span>
+            </div>
+            <label class="toggle-switch">
+              <input type="checkbox" id="setting-vlc-single-instance" />
               <span class="toggle-slider"></span>
             </label>
           </div>
@@ -348,7 +380,7 @@
 
       <h2 class="permission-title">Welcome to VLC Media Library</h2>
       <p class="permission-desc">
-        Would you like VLC Media Library to automatically find all videos across your computer? No manual folder picking required.
+        Want to find the videos in your media folders and other drives? You can add or remove folders anytime in Settings.
       </p>
 
       <div class="permission-features">
@@ -358,7 +390,7 @@
           </svg>
           <div>
             <strong>Media Folders</strong>
-            <span>Videos, Downloads, Movies & Desktop</span>
+            <span>Your Videos and Downloads folders</span>
           </div>
         </div>
 
@@ -370,8 +402,8 @@
             <line x1="6" y1="18" x2="6.01" y2="18"/>
           </svg>
           <div>
-            <strong>Storage Drives</strong>
-            <span>Connected hard drives and partitions</span>
+            <strong>Other Drives</strong>
+            <span>Extra drives like D: and E: (system files are skipped)</span>
           </div>
         </div>
       </div>
@@ -388,10 +420,10 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
             <polyline points="20 6 9 17 4 12"/>
           </svg>
-          Allow & Scan Entire PC
+          Find My Videos
         </button>
         <button id="skip-storage-btn" class="btn btn-outline btn-block">
-          Decide Later
+          I'll Pick Folders Myself
         </button>
       </div>
     </div>

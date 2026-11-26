@@ -7,97 +7,81 @@
 // that should contain conditional compilation (#[cfg]) blocks.
 
 use std::path::PathBuf;
-use std::process::Command;
+use std::process::{Command, Stdio};
 
-/// Returns the default folders to scan for videos, based on the current OS.
+/// Returns the default places to scan for videos:
+/// 1. The user's Videos (Movies on macOS) and Downloads folders.
+/// 2. Every other storage drive — the whole drive, since people usually keep
+///    videos on a separate data drive. The system drive itself is NOT scanned
+///    as a whole (only the user folders above), to avoid crawling OS files.
 pub fn get_default_video_folders() -> Vec<String> {
     let mut folders = Vec::new();
 
     if let Some(home) = dirs::home_dir() {
-        // Common video/download folders across platforms
         let candidates = if cfg!(target_os = "macos") {
-            vec!["Movies", "Downloads"]
+            ["Movies", "Downloads"]
         } else {
-            vec!["Videos", "Downloads"]
+            ["Videos", "Downloads"]
         };
-
         for name in candidates {
             let path = home.join(name);
-            if path.exists() && path.is_dir() {
-                if let Some(s) = path.to_str() {
-                    folders.push(s.to_string());
-                }
+            if path.is_dir() {
+                folders.push(path.to_string_lossy().to_string());
             }
         }
     }
 
+    folders.extend(get_extra_drives());
     folders
 }
 
-/// Returns all auto-detected storage locations across the PC:
-/// - User media folders on the system drive (Videos, Downloads, Desktop, Movies)
-/// - All additional local storage drives (e.g. D:\, E:\ on Windows, /Volumes/* on macOS, /media/* on Linux)
-pub fn get_auto_scan_locations() -> Vec<String> {
-    let mut locations = Vec::new();
+/// Windows: every drive letter that exists, except the system drive (usually C:).
+#[cfg(target_os = "windows")]
+fn get_extra_drives() -> Vec<String> {
+    let system_drive = std::env::var("SystemDrive")
+        .unwrap_or_else(|_| "C:".to_string())
+        .to_uppercase();
 
-    // 1. User media folders
-    if let Some(home) = dirs::home_dir() {
-        let media_folders = ["Videos", "Downloads", "Desktop", "Movies", "Documents"];
-        for name in &media_folders {
-            let p = home.join(name);
-            if p.exists() && p.is_dir() {
-                if let Some(s) = p.to_str() {
-                    locations.push(s.to_string());
-                }
+    (b'A'..=b'Z')
+        .map(|letter| format!("{}:", letter as char))
+        .filter(|drive| *drive != system_drive)
+        .map(|drive| format!("{}\\", drive))
+        .filter(|root| PathBuf::from(root).is_dir()) // skips empty card readers / DVD drives
+        .collect()
+}
+
+/// macOS: mounted volumes under /Volumes (skipping the boot disk, which is a symlink to /).
+#[cfg(target_os = "macos")]
+fn get_extra_drives() -> Vec<String> {
+    list_mount_dirs(&["/Volumes"])
+}
+
+/// Linux: mounted drives under /media/<user>/, /run/media/<user>/ and /mnt/.
+#[cfg(target_os = "linux")]
+fn get_extra_drives() -> Vec<String> {
+    let mut roots = vec!["/mnt".to_string()];
+    if let Ok(user) = std::env::var("USER") {
+        roots.push(format!("/media/{}", user));
+        roots.push(format!("/run/media/{}", user));
+    }
+    let roots: Vec<&str> = roots.iter().map(String::as_str).collect();
+    list_mount_dirs(&roots)
+}
+
+/// List the real (non-symlink) subdirectories of the given mount roots.
+#[cfg(not(target_os = "windows"))]
+fn list_mount_dirs(roots: &[&str]) -> Vec<String> {
+    let mut drives = Vec::new();
+    for root in roots {
+        let Ok(entries) = std::fs::read_dir(root) else { continue };
+        for entry in entries.flatten() {
+            let is_real_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
+            if is_real_dir {
+                drives.push(entry.path().to_string_lossy().to_string());
             }
         }
     }
-
-    // 2. Additional storage drives
-    #[cfg(target_os = "windows")]
-    {
-        for letter in b'D'..=b'Z' {
-            let drive_root = format!("{}:\\", letter as char);
-            let p = std::path::Path::new(&drive_root);
-            if p.exists() && p.is_dir() {
-                locations.push(drive_root);
-            }
-        }
-    }
-
-    #[cfg(target_os = "macos")]
-    {
-        let volumes = std::path::Path::new("/Volumes");
-        if let Ok(entries) = std::fs::read_dir(volumes) {
-            for entry in entries.filter_map(|e| e.ok()) {
-                let p = entry.path();
-                if p.is_dir() {
-                    if let Some(s) = p.to_str() {
-                        locations.push(s.to_string());
-                    }
-                }
-            }
-        }
-    }
-
-    #[cfg(target_os = "linux")]
-    {
-        for mount_root in &["/media", "/mnt"] {
-            let p = std::path::Path::new(mount_root);
-            if let Ok(entries) = std::fs::read_dir(p) {
-                for entry in entries.filter_map(|e| e.ok()) {
-                    let path = entry.path();
-                    if path.is_dir() {
-                        if let Some(s) = path.to_str() {
-                            locations.push(s.to_string());
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    locations
+    drives
 }
 
 /// Attempt to auto-detect VLC's install path on the current platform.
@@ -141,6 +125,9 @@ pub fn launch_vlc(
     {
         Command::new(vlc_path)
             .args(&args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
             .spawn()
             .map_err(|e| format!("Failed to launch VLC: {}", e))?;
     }
@@ -161,6 +148,9 @@ pub fn launch_vlc(
     {
         Command::new(vlc_path)
             .args(&args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
             .spawn()
             .map_err(|e| format!("Failed to launch VLC: {}", e))?;
     }

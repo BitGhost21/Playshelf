@@ -9,7 +9,7 @@ const env = {
   CARGO_TARGET_DIR: path.join(os.homedir(), '.cargo', 'target', 'vlc-media-library')
 };
 
-const child = spawn('npx', ['tauri', 'dev'], {
+const child = spawn('npx tauri dev', {
   stdio: 'inherit',
   env,
   shell: true

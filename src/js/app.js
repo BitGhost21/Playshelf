@@ -15,50 +15,12 @@ import {
   initSettings,
   getSettings,
   setVlcPath,
-  setWatchedFolders,
+  setAutoDetect,
   markInitialScanDone,
   updateLibraryStats,
   applyDensity
 } from './settings.js';
-
-const getInvoke = () => window.__TAURI__?.core?.invoke;
-async function invoke(cmd, args) {
-  const fn = getInvoke();
-  if (!fn) throw new Error(`Tauri IPC not available for ${cmd}`);
-  return fn(cmd, args);
-}
-
-// ---- Toast Notifications ----
-
-function showToast(message, type = 'info') {
-  const container = document.getElementById('toast-container');
-  if (!container) return;
-  const toast = document.createElement('div');
-  toast.className = `toast toast-${type}`;
-
-  const iconPaths = {
-    success: '<circle cx="12" cy="12" r="10"/><polyline points="9 12 12 15 16 10"/>',
-    error: '<circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/>',
-    info: '<circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>',
-  };
-
-  toast.innerHTML = `
-    <svg class="toast-icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-      ${iconPaths[type] || iconPaths.info}
-    </svg>
-    <span>${message}</span>
-  `;
-
-  container.appendChild(toast);
-
-  setTimeout(() => {
-    toast.classList.add('toast-out');
-    toast.addEventListener('animationend', () => toast.remove());
-  }, 3500);
-}
-
-// Make showToast globally available for other modules
-window.showToast = showToast;
+import { invoke, showToast } from './utils.js';
 
 // ---- VLC Banner ----
 
@@ -91,7 +53,8 @@ function initVlcBanner() {
     try {
       await invoke('open_external_url', { url: 'https://www.videolan.org/vlc/' });
     } catch (err) {
-      window.open('https://www.videolan.org/vlc/', '_blank');
+      console.error('Could not open browser:', err);
+      showToast('Could not open your browser. Visit videolan.org to download VLC.', 'error');
     }
   });
 
@@ -140,6 +103,11 @@ async function playVideo(filePath) {
 
   // Build command-line flags from user settings
   const extraArgs = [];
+  // Reuse the already-open VLC window so the new video replaces the one
+  // that is playing, instead of opening a second VLC playing in parallel.
+  if (settings.vlc_single_instance !== false) {
+    extraArgs.push('--one-instance');
+  }
   if (settings.vlc_fullscreen) {
     extraArgs.push('--fullscreen');
   }
@@ -334,26 +302,32 @@ async function captureInvisibleSnapshot(videoPath, vlcPath) {
 
 // ---- Rescan ----
 
+let scanInProgress = false;
+
 async function rescanFolders() {
-  const settings = getSettings();
-  let folders = settings.watched_folders || [];
-
-  // If no folders are stored yet, auto-detect drives and media locations
-  if (folders.length === 0) {
-    try {
-      const locations = await invoke('get_auto_scan_locations');
-      if (locations && locations.length > 0) {
-        folders = locations;
-        await setWatchedFolders(locations);
-        await markInitialScanDone();
-      }
-    } catch (e) {
-      console.warn('Auto-detect locations failed:', e);
-    }
+  if (scanInProgress) {
+    showToast('A scan is already running', 'info');
+    return;
   }
+  scanInProgress = true;
+  try {
+    await runScan();
+  } finally {
+    scanInProgress = false;
+  }
+}
+
+async function runScan() {
+  const settings = getSettings();
+  // Auto-detected places (Videos, Downloads, D:\, E:\ ...) + the user's own folders.
+  // Worked out by Rust every time, so new drives are picked up automatically.
+  const folders = await invoke('get_scan_folders');
 
   if (folders.length === 0) {
-    showToast('No media locations detected to scan.', 'error');
+    setVideos([]);
+    updateLibraryStats(0, 0);
+    await invoke('save_library', { videos: [] }).catch(() => {});
+    showToast('No folders to scan. Add a folder or turn on auto-detect in Settings.', 'info');
     return;
   }
 
@@ -373,11 +347,7 @@ async function rescanFolders() {
 
   try {
     const minSizeMb = settings.min_file_size_mb || 0;
-    const videos = await invoke('scan_folders', {
-      folders,
-      recursive: true,
-      minSizeMb
-    });
+    const videos = await invoke('scan_folders', { folders, minSizeMb });
 
     // Preserve favorites from existing library data
     const existing = getVideos();
@@ -467,18 +437,14 @@ function initWatcherEvents() {
 
 // ---- Auto-Detect Storage & Permission Modal ----
 
+/**
+ * Turn on auto-detect (Videos, Downloads, other drives) and scan everything.
+ */
 async function autoDetectAndScanAll() {
-  showToast('Detecting drives and media folders...', 'info');
   try {
-    const locations = await invoke('get_auto_scan_locations');
-    if (locations && locations.length > 0) {
-      await setWatchedFolders(locations);
-      await markInitialScanDone();
-      showToast(`Found ${locations.length} media locations across your PC. Scanning...`, 'info');
-      await rescanFolders();
-    } else {
-      showToast('No media locations detected. Please choose a folder manually.', 'error');
-    }
+    await setAutoDetect(true);
+    await markInitialScanDone();
+    await rescanFolders();
   } catch (e) {
     console.error('Failed to auto-detect locations:', e);
     showToast(`Failed to detect locations: ${e}`, 'error');
@@ -497,8 +463,9 @@ function initPermissionModal() {
 
   skipBtn?.addEventListener('click', async () => {
     modal.classList.add('hidden');
+    await setAutoDetect(false); // user wants to choose folders by hand
     await markInitialScanDone();
-    document.getElementById('settings-overlay')?.classList.remove('hidden');
+    document.getElementById('settings-btn')?.click(); // open Settings on the folders list
   });
 }
 
@@ -535,6 +502,9 @@ async function initApp() {
     },
     onAutoDetect: () => {
       autoDetectAndScanAll();
+    },
+    onFoldersChanged: () => {
+      rescanFolders();
     }
   });
 
@@ -561,26 +531,24 @@ async function initApp() {
   document.getElementById('rescan-btn')?.addEventListener('click', rescanFolders);
   document.getElementById('empty-scan-btn')?.addEventListener('click', autoDetectAndScanAll);
 
-  // One-time upgrade step: clear previous thumbnail cache so only played videos show thumbnails
-  if (!localStorage.getItem('v2_thumbnails_purged')) {
-    try {
-      await invoke('clear_thumbnails');
-      localStorage.setItem('v2_thumbnails_purged', 'true');
-    } catch (e) {
-      console.warn('Could not purge thumbnail cache:', e);
-    }
-  }
-
   // Load cached library
+  let cachedCount = 0;
   try {
     const cached = await invoke('load_library');
     if (cached && cached.length > 0) {
+      cachedCount = cached.length;
       setVideos(cached);
       const totalBytes = cached.reduce((acc, v) => acc + (v.size_bytes || 0), 0);
       updateLibraryStats(cached.length, totalBytes);
     }
   } catch (e) {
     console.warn('No cached library found:', e);
+  }
+
+  // Empty library after the first-run prompt was answered (e.g. cache cleared):
+  // scan automatically instead of waiting for the user to press Rescan.
+  if (cachedCount === 0 && getSettings().has_completed_initial_scan) {
+    rescanFolders();
   }
 
   // Detect VLC on startup

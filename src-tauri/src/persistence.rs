@@ -14,8 +14,12 @@ use tauri::{AppHandle, Manager};
 /// App settings persisted to disk.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Settings {
-    /// Folders the user wants scanned for video files.
+    /// Folders the user added by hand with the folder picker.
     pub watched_folders: Vec<String>,
+    /// Also scan the auto-detected places (Videos, Downloads, other drives).
+    /// These are worked out fresh every time, so new drives are picked up.
+    #[serde(default = "default_true")]
+    pub auto_detect_folders: bool,
     /// Path to the VLC executable (auto-detected or manually set).
     pub vlc_path: Option<String>,
     /// UI theme: "dark" or "light".
@@ -32,18 +36,12 @@ pub struct Settings {
     /// Minimum file size in MB to index (0 = any size)
     #[serde(default)]
     pub min_file_size_mb: u64,
-    /// Scan subfolders recursively
-    #[serde(default = "default_true")]
-    pub recursive_scan: bool,
     /// Card density: "comfortable" or "compact"
     #[serde(default = "default_density")]
     pub card_density: String,
     /// Whether user has completed or dismissed the initial storage scan prompt
     #[serde(default)]
     pub has_completed_initial_scan: bool,
-    /// Automatically generate video thumbnails using VLC after scanning
-    #[serde(default = "default_true")]
-    pub auto_generate_thumbnails: bool,
 }
 
 fn default_true() -> bool {
@@ -62,17 +60,33 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             watched_folders: Vec::new(),
+            auto_detect_folders: true,
             vlc_path: None,
             theme: "dark".to_string(),
             vlc_fullscreen: false,
             vlc_single_instance: true,
             default_view: "grid".to_string(),
             min_file_size_mb: 0,
-            recursive_scan: true,
             card_density: "comfortable".to_string(),
             has_completed_initial_scan: false,
-            auto_generate_thumbnails: true,
         }
+    }
+}
+
+impl Settings {
+    /// Every folder that should be scanned and watched: the auto-detected
+    /// places (if enabled) followed by the user's own folders, without duplicates.
+    pub fn all_scan_folders(&self) -> Vec<String> {
+        let mut folders: Vec<String> = Vec::new();
+        if self.auto_detect_folders {
+            folders.extend(crate::platform::get_default_video_folders());
+        }
+        for folder in &self.watched_folders {
+            if !folders.contains(folder) {
+                folders.push(folder.clone());
+            }
+        }
+        folders
     }
 }
 

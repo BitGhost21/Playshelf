@@ -968,6 +968,17 @@ body {
   text-align: left;
 }
 
+/* "Auto" tag on auto-detected folders */
+.folder-item-badge {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  color: var(--accent);
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+}
+
 .folder-item-remove {
   flex-shrink: 0;
 }

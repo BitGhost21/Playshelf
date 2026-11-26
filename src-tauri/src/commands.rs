@@ -8,33 +8,65 @@
 
 use crate::persistence::Settings;
 use crate::scanner::VideoFile;
-use crate::{persistence, platform, scanner};
+use crate::{persistence, platform, scanner, watcher};
 use tauri::{AppHandle, Manager};
 
 /// Scan the given folders for video files.
+/// Runs on a background thread so a large scan never freezes the window.
 #[tauri::command]
-pub fn scan_folders(
+pub async fn scan_folders(
     folders: Vec<String>,
-    recursive: Option<bool>,
     min_size_mb: Option<u64>,
 ) -> Result<Vec<VideoFile>, String> {
-    Ok(scanner::scan_folders(
-        &folders,
-        recursive.unwrap_or(true),
-        min_size_mb.unwrap_or(0),
-    ))
+    tauri::async_runtime::spawn_blocking(move || {
+        scanner::scan_folders(&folders, min_size_mb.unwrap_or(0))
+    })
+    .await
+    .map_err(|e| format!("Scan failed: {}", e))
 }
 
-/// Get the platform's default video folders (e.g. ~/Videos, ~/Downloads).
+/// Get the default places to scan: ~/Videos, ~/Downloads and other storage drives.
 #[tauri::command]
 pub fn get_default_folders() -> Vec<String> {
     platform::get_default_video_folders()
 }
 
-/// Get all auto-detected storage locations across the PC (user media folders + drives).
+/// Open a native folder picker so the user can add a watched folder.
+/// Returns null if the user cancels.
 #[tauri::command]
-pub fn get_auto_scan_locations() -> Vec<String> {
-    platform::get_auto_scan_locations()
+pub fn pick_folder(app: AppHandle) -> Option<String> {
+    use tauri_plugin_dialog::DialogExt;
+    app.dialog()
+        .file()
+        .set_title("Choose a folder with videos")
+        .blocking_pick_folder()
+        .map(|p| p.to_string())
+}
+
+/// The full list of folders to scan: auto-detected places + the user's own folders.
+#[tauri::command]
+pub fn get_scan_folders(app: AppHandle) -> Result<Vec<String>, String> {
+    Ok(persistence::load_settings(&app)?.all_scan_folders())
+}
+
+/// Stop the current file watcher and start a new one for the current scan folders.
+/// Called whenever the folder settings change.
+#[tauri::command]
+pub fn restart_watcher(
+    app: AppHandle,
+    state: tauri::State<'_, watcher::WatcherState>,
+) -> Result<(), String> {
+    let folders = persistence::load_settings(&app)?.all_scan_folders();
+    let mut guard = state
+        .0
+        .lock()
+        .map_err(|_| "Watcher state is unavailable".to_string())?;
+    // Drop the old watcher first so we never watch removed folders.
+    *guard = None;
+    if !folders.is_empty() {
+        *guard = Some(watcher::start_watcher(app, folders)?);
+    }
+    Ok(())
 }
 
 /// Auto-detect VLC's install path on the current OS.
@@ -90,11 +122,17 @@ pub fn pick_vlc_binary(app: AppHandle) -> Result<Option<String>, String> {
     Ok(file.map(|p| p.to_string()))
 }
 
-/// Open an external URL in the default browser.
+/// Open an external web page (e.g. VLC's download page) in the default browser.
+/// Only https:// links are allowed, so this can't be used to launch local programs.
 #[tauri::command]
 pub fn open_external_url(app: AppHandle, url: String) -> Result<(), String> {
-    use tauri_plugin_shell::ShellExt;
-    app.shell().open(url, None).map_err(|e| e.to_string())
+    use tauri_plugin_opener::OpenerExt;
+    if !url.starts_with("https://") {
+        return Err("Only https:// links can be opened".to_string());
+    }
+    app.opener()
+        .open_url(url, None::<&str>)
+        .map_err(|e| e.to_string())
 }
 
 /// Save app settings to disk.
@@ -160,26 +198,4 @@ pub fn toggle_favorite(app: AppHandle, video_path: String) -> Result<bool, Strin
 
     persistence::save_library(&app, &videos)?;
     Ok(new_state)
-}
-
-/// Clears the thumbnail disk cache and resets thumbnail_path on all library videos.
-#[tauri::command]
-pub fn clear_thumbnails(app: AppHandle) -> Result<(), String> {
-    use crate::thumbnails;
-
-    let data_dir = app
-        .path()
-        .app_local_data_dir()
-        .map_err(|e| format!("Could not resolve app data dir: {}", e))?;
-
-    thumbnails::clear_thumbnail_cache(&data_dir)?;
-
-    if let Ok(mut videos) = persistence::load_library(&app) {
-        for v in videos.iter_mut() {
-            v.thumbnail_path = None;
-        }
-        let _ = persistence::save_library(&app, &videos);
-    }
-
-    Ok(())
 }
