@@ -288,6 +288,11 @@ function render() {
       <div class="video-card-info">
         <div class="video-card-name">${escapeHtml(video.name)}</div>
         <div class="video-card-meta">
+          ${video.width && video.height ? `
+          <span class="video-card-meta-item quality-badge">
+            ${getQualityLabel(video.width, video.height)}
+          </span>
+          ` : ''}
           <span class="video-card-meta-item">
             <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M22 19a2 2 0 01-2 2H4a2 2 0 01-2-2V5a2 2 0 012-2h5l2 3h9a2 2 0 012 2z"/>
@@ -336,4 +341,38 @@ function escapeHtml(str) {
  */
 function escapeAttr(str) {
   return str.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/'/g, '&#39;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/**
+ * Get quality badge text from video resolution.
+ * @param {number|null} width - Video width in pixels
+ * @param {number|null} height - Video height in pixels
+ * @returns {string|null} - Quality label (e.g., "4K", "1080p") or null
+ */
+/**
+ * Get quality badge text from video resolution.
+ * @param {number|null} width - Video width in pixels
+ * @param {number|null} height - Video height in pixels
+ * @returns {string|null} - Quality label (e.g., "4K", "1080p") or null
+ */
+function getQualityLabel(width, height) {
+  if (!width || !height) return null;
+
+  // 4K and above (3840x2160 or higher)
+  if (height >= 2160) return '4K';
+
+  // 1440p (2560x1440)
+  if (height >= 1440) return '1440p';
+
+  // 1080p Full HD (1920x1080)
+  if (height >= 1080) return '1080p';
+
+  // 720p HD (1280x720)
+  if (height >= 720) return '720p';
+
+  // 480p SD (854x480)
+  if (height >= 480) return '480p';
+
+  // Below 480p
+  return 'SD';
 }

@@ -15,6 +15,7 @@ mod platform;
 mod scanner;
 mod thumbnails;
 mod watcher;
+mod metadata;
 
 use std::sync::Mutex;
 use tauri::Manager;

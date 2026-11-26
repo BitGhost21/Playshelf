@@ -57,6 +57,9 @@ function showToast(message, type = 'info') {
   }, 3500);
 }
 
+// Make showToast globally available for other modules
+window.showToast = showToast;
+
 // ---- VLC Banner ----
 
 let vlcPath = null;
@@ -122,7 +125,10 @@ async function playVideo(filePath) {
         await setVlcPath(detected);
         updateVlcBanner();
       }
-    } catch (e) { /* ignore */ }
+    } catch (e) {
+      console.error('VLC detection failed:', e);
+      // Don't show toast - this is an expected failure path
+    }
   }
 
   if (!vlcPath) {
@@ -292,16 +298,37 @@ async function captureInvisibleSnapshot(videoPath, vlcPath) {
   if (pendingSnapshots.has(videoPath)) return;
   pendingSnapshots.add(videoPath);
 
+  // Show generating indicator on the card
+  const card = document.querySelector(`[data-path="${CSS.escape(videoPath)}"]`);
+  if (card) {
+    const thumbBtn = card.querySelector('.thumb-generate-btn');
+    if (thumbBtn) {
+      thumbBtn.classList.add('generating');
+      thumbBtn.title = 'Generating thumbnail...';
+    }
+  }
+
   try {
     const thumbPath = await invoke('wait_and_save_snapshot', { vlcPath, videoPath });
     if (thumbPath) {
       // Seamlessly update the card in the library
       updateVideo(videoPath, { thumbnail_path: thumbPath });
+      showToast('Thumbnail generated', 'success');
+    } else {
+      showToast('Thumbnail generation failed', 'error');
     }
   } catch (err) {
-    console.warn(`Snapshot failed for ${videoPath}:`, err);
+    console.error(`Snapshot failed for ${videoPath}:`, err);
+    showToast(`Thumbnail error: ${err}`, 'error');
   } finally {
     pendingSnapshots.delete(videoPath);
+    if (card) {
+      const thumbBtn = card.querySelector('.thumb-generate-btn');
+      if (thumbBtn) {
+        thumbBtn.classList.remove('generating');
+        thumbBtn.title = 'Generate thumbnail';
+      }
+    }
   }
 }
 
@@ -332,6 +359,16 @@ async function rescanFolders() {
 
   const rescanIcon = document.querySelector('.rescan-icon');
   if (rescanIcon) rescanIcon.classList.add('spinning');
+
+  // Add progress text indicator
+  const progressText = document.createElement('div');
+  progressText.className = 'scan-progress-text';
+  progressText.textContent = 'Scanning folders... this may take a minute for large libraries';
+  const libraryContainer = document.querySelector('.library-container');
+  if (libraryContainer) {
+    libraryContainer.prepend(progressText);
+  }
+
   showLoading();
 
   try {
@@ -371,6 +408,9 @@ async function rescanFolders() {
     applyFilterAndSort();
   } finally {
     if (rescanIcon) rescanIcon.classList.remove('spinning');
+    if (progressText && progressText.parentNode) {
+      progressText.remove();
+    }
   }
 }
 
@@ -404,7 +444,10 @@ function initWatcherEvents() {
       showToast(`New video: ${video.name}`, 'info');
 
       // Save updated library
-      invoke('save_library', { videos: getVideos() }).catch(() => {});
+      invoke('save_library', { videos: getVideos() }).catch((e) => {
+        console.error('Failed to save library:', e);
+        showToast('Failed to save library changes', 'error');
+      });
     }
   });
 
@@ -414,7 +457,10 @@ function initWatcherEvents() {
       removeVideo(path);
 
       // Save updated library
-      invoke('save_library', { videos: getVideos() }).catch(() => {});
+      invoke('save_library', { videos: getVideos() }).catch((e) => {
+        console.error('Failed to save library:', e);
+        showToast('Failed to save library changes', 'error');
+      });
     }
   });
 }

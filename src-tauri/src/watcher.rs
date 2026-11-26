@@ -7,6 +7,7 @@
 // can update the library in real time without manual rescanning.
 
 use crate::scanner::{VideoFile, VIDEO_EXTENSIONS};
+use chrono::{DateTime, Utc};
 use notify::RecursiveMode;
 use notify_debouncer_mini::{new_debouncer, DebouncedEventKind};
 use std::fs;
@@ -160,6 +161,11 @@ fn build_video_file(path: &Path) -> Option<VideoFile> {
         abs_path
     };
 
+    // Extract video resolution (width/height) from metadata
+    let (width, height) = crate::metadata::extract_resolution(path)
+        .map(|(w, h)| (Some(w), Some(h)))
+        .unwrap_or((None, None));
+
     Some(VideoFile {
         path: abs_path,
         name,
@@ -169,28 +175,18 @@ fn build_video_file(path: &Path) -> Option<VideoFile> {
         modified_timestamp,
         is_favorite: false,
         thumbnail_path: None,
+        width,
+        height,
     })
 }
 
 /// Simple date formatter (same approach as scanner.rs).
 fn format_date_simple(secs: u64) -> String {
-    let days = secs / 86400;
-    let years = 1970 + days / 365;
-    let remaining_days = days % 365;
-
-    let month_days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    let mut month = 0;
-    let mut day = remaining_days;
-    for (i, &md) in month_days.iter().enumerate() {
-        if day < md as u64 {
-            month = i + 1;
-            break;
+    match DateTime::from_timestamp(secs as i64, 0) {
+        Some(datetime) => {
+            let local = datetime.with_timezone(&Utc);
+            local.format("%Y-%m-%d").to_string()
         }
-        day -= md as u64;
-        if i == 11 {
-            month = 12;
-        }
+        None => "Unknown".to_string(),
     }
-
-    format!("{:04}-{:02}-{:02}", years, month, day + 1)
 }

@@ -8,6 +8,9 @@
  * library filters (recursive, min size), appearance, and cache management.
  */
 
+// Import showToast from app.js (will be available in global scope)
+const showToast = window.showToast || (() => {});
+
 const getInvoke = () => window.__TAURI__?.core?.invoke;
 async function invoke(cmd, args) {
   const fn = getInvoke();
@@ -191,6 +194,7 @@ function bindEvents() {
         }
       } catch (e) {
         console.error('Failed to clear library cache:', e);
+        showToast(`Failed to clear cache: ${e}`, 'error');
       }
     }
   });
@@ -229,6 +233,7 @@ async function browseVlc() {
     }
   } catch (e) {
     console.error('Error picking VLC path:', e);
+    showToast('Failed to select VLC executable', 'error');
   }
 }
 
@@ -256,8 +261,10 @@ async function updateVlcStatus() {
         text.textContent = 'VLC not found';
       }
     } catch (e) {
+      console.error('VLC detection error:', e);
       dot.className = 'vlc-status-dot not-found';
       text.textContent = 'VLC not found';
+      // Don't show toast - detection failure is handled by UI state
     }
   }
 }

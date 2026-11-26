@@ -47,8 +47,11 @@ pub fn generate_invisible_snapshot(
     let cached_path = thumb_cache_dir.join(&cache_name);
     let _ = fs::remove_file(&cached_path);
 
-    if !Path::new(vlc_path).exists() || !Path::new(video_path).exists() {
-        return Ok(None);
+    if !Path::new(vlc_path).exists() {
+        return Err("VLC executable not found".to_string());
+    }
+    if !Path::new(video_path).exists() {
+        return Err("Video file not found".to_string());
     }
 
     let temp_prefix = format!("vlcsnap_{}_", &cache_name[..8]);
@@ -83,13 +86,15 @@ pub fn generate_invisible_snapshot(
         .map_err(|e| format!("Failed to run headless VLC: {}", e))?;
 
     if !output.status.success() {
-        return Ok(None);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        eprintln!("VLC stderr: {}", stderr);
+        return Err(format!("VLC process failed with exit code: {:?}", output.status.code()));
     }
 
     let raw_frame = thumb_cache_dir.join(format!("{}.png", temp_prefix));
 
-    // Wait up to 3 seconds for VLC to flush the frame to disk
-    for _ in 0..15 {
+    // Wait up to 8 seconds for VLC to flush the frame to disk
+    for _ in 0..40 {
         if raw_frame.exists() && fs::metadata(&raw_frame).map(|m| m.len() > 1000).unwrap_or(false) {
             break;
         }
@@ -98,7 +103,7 @@ pub fn generate_invisible_snapshot(
 
     if !raw_frame.exists() || fs::metadata(&raw_frame).map(|m| m.len() < 1000).unwrap_or(true) {
         let _ = fs::remove_file(&raw_frame);
-        return Ok(None);
+        return Err("VLC did not generate snapshot within timeout period".to_string());
     }
 
     match downscale_to_jpeg(&raw_frame, &cached_path, THUMB_WIDTH, THUMB_HEIGHT) {
@@ -113,7 +118,7 @@ pub fn generate_invisible_snapshot(
             let swp = thumb_cache_dir.join(format!("{}.png.swp", temp_prefix));
             let _ = fs::remove_file(&swp);
             eprintln!("Failed to downscale snapshot: {}", e);
-            Ok(None)
+            Err(format!("Failed to downscale snapshot: {}", e))
         }
     }
 }

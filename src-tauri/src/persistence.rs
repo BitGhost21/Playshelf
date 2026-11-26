@@ -102,10 +102,17 @@ pub fn load_library(app: &AppHandle) -> Result<Vec<VideoFile>, String> {
     let data = fs::read_to_string(&path)
         .map_err(|e| format!("Could not read library.json: {}", e))?;
 
-    let videos: Vec<VideoFile> = serde_json::from_str(&data)
-        .map_err(|e| format!("Could not parse library.json: {}", e))?;
-
-    Ok(videos)
+    match serde_json::from_str(&data) {
+        Ok(videos) => Ok(videos),
+        Err(e) => {
+            // Backup corrupted file and start fresh
+            eprintln!("Library JSON corrupted: {}", e);
+            let backup_path = get_data_dir(app)?.join("library.json.corrupted");
+            let _ = fs::rename(&path, &backup_path);
+            eprintln!("Backed up to: {:?}", backup_path);
+            Ok(Vec::new())
+        }
+    }
 }
 
 /// Save the video library to disk.
@@ -132,10 +139,16 @@ pub fn load_settings(app: &AppHandle) -> Result<Settings, String> {
     let data = fs::read_to_string(&path)
         .map_err(|e| format!("Could not read settings.json: {}", e))?;
 
-    let settings: Settings = serde_json::from_str(&data)
-        .map_err(|e| format!("Could not parse settings.json: {}", e))?;
-
-    Ok(settings)
+    match serde_json::from_str(&data) {
+        Ok(settings) => Ok(settings),
+        Err(e) => {
+            eprintln!("Settings JSON corrupted: {}", e);
+            let backup_path = get_data_dir(app)?.join("settings.json.corrupted");
+            let _ = fs::rename(&path, &backup_path);
+            eprintln!("Backed up to: {:?}", backup_path);
+            Ok(Settings::default())
+        }
+    }
 }
 
 /// Save settings to disk.

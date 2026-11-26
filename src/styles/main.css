@@ -1538,3 +1538,37 @@ a:focus:not(:focus-visible) {
 .hidden {
   display: none !important;
 }
+
+/* ---------- Thumbnail Generation Animation ---------- */
+.thumb-generate-btn.generating {
+  pointer-events: none;
+  opacity: 0.6;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.6; }
+  50% { opacity: 0.3; }
+}
+
+/* ---------- Scan Progress Indicator ---------- */
+.scan-progress-text {
+  text-align: center;
+  padding: 20px;
+  color: var(--text-secondary);
+  font-size: 14px;
+  animation: fadeIn 0.3s ease-in;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ---------- Quality Badge ---------- */
+.quality-badge {
+  font-weight: 700;
+  color: var(--accent) !important;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}

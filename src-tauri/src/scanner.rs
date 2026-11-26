@@ -5,6 +5,7 @@
 // Walks a list of directories recursively, filters for video files
 // by extension, and returns metadata for each file found.
 
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::Path;
@@ -32,6 +33,12 @@ pub struct VideoFile {
     /// Absolute path to the cached thumbnail image (if generated).
     #[serde(default)]
     pub thumbnail_path: Option<String>,
+    /// Video width in pixels (e.g., 1920).
+    #[serde(default)]
+    pub width: Option<u32>,
+    /// Video height in pixels (e.g., 1080).
+    #[serde(default)]
+    pub height: Option<u32>,
 }
 
 /// Video file extensions to match (lowercase, with leading dot).
@@ -155,6 +162,11 @@ pub fn scan_folders(folders: &[String], recursive: bool, min_size_mb: u64) -> Ve
                 abs_path
             };
 
+            // Extract video resolution (width/height) from metadata
+            let (width, height) = crate::metadata::extract_resolution(path)
+                .map(|(w, h)| (Some(w), Some(h)))
+                .unwrap_or((None, None));
+
             videos.push(VideoFile {
                 path: abs_path,
                 name,
@@ -164,9 +176,15 @@ pub fn scan_folders(folders: &[String], recursive: bool, min_size_mb: u64) -> Ve
                 modified_timestamp,
                 is_favorite: false,
                 thumbnail_path: None,
+                width,
+                height,
             });
         }
     }
+
+    // Remove duplicates by path (can happen if folders overlap)
+    let mut seen = std::collections::HashSet::new();
+    videos.retain(|v| seen.insert(v.path.clone()));
 
     // Sort by name by default
     videos.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
@@ -176,25 +194,11 @@ pub fn scan_folders(folders: &[String], recursive: bool, min_size_mb: u64) -> Ve
 
 /// Format a UNIX timestamp into a simple date string.
 fn format_timestamp(secs: u64) -> String {
-    // Simple date formatting without pulling in chrono
-    let days = secs / 86400;
-    let years = 1970 + days / 365; // Approximate, close enough for display
-    let remaining_days = days % 365;
-
-    // Very rough month calculation
-    let month_days = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
-    let mut month = 0;
-    let mut day = remaining_days;
-    for (i, &md) in month_days.iter().enumerate() {
-        if day < md as u64 {
-            month = i + 1;
-            break;
+    match DateTime::from_timestamp(secs as i64, 0) {
+        Some(datetime) => {
+            let local = datetime.with_timezone(&Utc);
+            local.format("%Y-%m-%d").to_string()
         }
-        day -= md as u64;
-        if i == 11 {
-            month = 12;
-        }
+        None => "Unknown".to_string(),
     }
-
-    format!("{:04}-{:02}-{:02}", years, month, day + 1)
 }

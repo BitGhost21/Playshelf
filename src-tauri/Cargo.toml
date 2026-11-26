@@ -19,3 +19,6 @@ notify = "6"
 notify-debouncer-mini = "0.4"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 sha2 = "0.10"
+chrono = "0.4"
+mp4parse = "0.17"
+matroska = "0.17"
