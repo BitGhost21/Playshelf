@@ -108,6 +108,15 @@ tests/                  Frontend unit tests
 AGENTS.md               Project scope and conventions (read before contributing)
 ```
 
+## Credits
+
+Created by **BitGhost21**, built with the help of AI.
+
+Much of the code, design and documentation was developed together with
+[Claude](https://claude.com/claude-code) (an AI assistant by Anthropic) through
+Claude Code. Commits it helped write carry a `Co-Authored-By: Claude` line.
+Every change was directed, reviewed and tested by the author.
+
 ## License
 
 [MIT](LICENSE) © 2026 BitGhost21. Free to use, modify and share.
