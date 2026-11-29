@@ -107,3 +107,10 @@ src-tauri/src/          Backend (Rust)
 tests/                  Frontend unit tests
 AGENTS.md               Project scope and conventions (read before contributing)
 ```
+
+## License
+
+[MIT](LICENSE) © 2026 BitGhost21. Free to use, modify and share.
+
+VLC and VideoLAN are trademarks of VideoLAN. This project is not affiliated
+with or endorsed by VideoLAN; it simply opens videos in the VLC you install.

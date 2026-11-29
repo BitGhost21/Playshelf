@@ -2,6 +2,7 @@
   "name": "vlc-media-library",
   "version": "2.0.0",
   "private": true,
+  "license": "MIT",
   "description": "A clean video library that launches VLC for playback",
   "type": "module",
   "scripts": {

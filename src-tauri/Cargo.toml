@@ -3,6 +3,7 @@ name = "vlc-media-library"
 version = "2.0.0"
 edition = "2021"
 description = "A clean video library that launches VLC for playback"
+license = "MIT"
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
