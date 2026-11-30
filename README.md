@@ -1,6 +1,6 @@
 # Playshelf
 
-*A video library for VLC.*
+*A video library for VLC.* · **[getplayshelf.pages.dev](https://getplayshelf.pages.dev)**
 
 A simple desktop app that finds the videos already on your computer and shows
 them in one clean library, organised by folder. Click a video and it opens in
@@ -13,8 +13,7 @@ Built with [Tauri 2](https://tauri.app) (Rust) and plain HTML/CSS/JavaScript.
 ## Download (Windows)
 
 1. Install [VLC media player](https://www.videolan.org/vlc/) if you don't have it.
-2. Go to the [latest release](https://github.com/BitGhost21/Playshelf/releases/latest)
-   and download **`Playshelf_x.y.z_x64-setup.exe`**.
+2. Download Playshelf from **[getplayshelf.pages.dev](https://getplayshelf.pages.dev)**.
 3. Run it. Windows may show *"Windows protected your PC"* because the app isn't
    code-signed yet: click **More info → Run anyway**.
 
