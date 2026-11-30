@@ -115,6 +115,9 @@ third-party tool. Match VLC's established visual language:
   `src-tauri/icons/app-icon.svg` (regenerate all sizes with
   `npx tauri icon src-tauri/icons/app-icon.svg`), and `src/assets/logo.svg`
   is the in-app copy. Keep "Not affiliated with VideoLAN" in the About line.
+  The Windows installer artwork (`src-tauri/installer/*.bmp`) is generated
+  from the icon by `scripts/installer-images.ps1`; re-run it after changing
+  the logo or name.
 - **Name**: the app is called **Playshelf** (bundle identifier
   `com.bitghost21.playshelf`). "VLC" stays out of the name itself; it only
   appears as the quieter "for VLC" suffix in the header and in the tagline
