@@ -1,4 +1,6 @@
-# Media Library for VLC
+# Playshelf
+
+*A video library for VLC.*
 
 A simple desktop app that finds the videos already on your computer and shows
 them in one clean library, organised by folder. Click a video and it opens in
@@ -7,6 +9,17 @@ them in one clean library, organised by folder. Click a video and it opens in
 Built with [Tauri 2](https://tauri.app) (Rust) and plain HTML/CSS/JavaScript.
 
 > Not affiliated with or endorsed by VideoLAN. VLC is a trademark of VideoLAN.
+
+## Download (Windows)
+
+1. Install [VLC media player](https://www.videolan.org/vlc/) if you don't have it.
+2. Go to the [latest release](https://github.com/BitGhost21/VLC-Media-Library/releases/latest)
+   and download **`Playshelf_x.y.z_x64-setup.exe`**.
+3. Run it. Windows may show *"Windows protected your PC"* because the app isn't
+   code-signed yet: click **More info → Run anyway**.
+
+No admin rights needed. Uninstall any time from **Settings → Apps**.
+macOS and Linux builds aren't available yet; you can build from source (below).
 
 ## Features
 
@@ -48,7 +61,7 @@ npm run build    # build an installer for your platform
 ```
 
 The dev and build scripts put Rust's build output in
-`~/.cargo/target/vlc-media-library` (outside the project folder).
+`~/.cargo/target/playshelf` (outside the project folder).
 
 ## Tests
 
@@ -75,9 +88,9 @@ Everything stays on your computer, in the app's data folder:
 
 | OS | Folder |
 |----|--------|
-| Windows | `%LOCALAPPDATA%\com.vlc-media-library.app\` |
-| macOS | `~/Library/Application Support/com.vlc-media-library.app/` |
-| Linux | `~/.local/share/com.vlc-media-library.app/` |
+| Windows | `%LOCALAPPDATA%\com.bitghost21.playshelf\` |
+| macOS | `~/Library/Application Support/com.bitghost21.playshelf/` |
+| Linux | `~/.local/share/com.bitghost21.playshelf/` |
 
 - `library.json`: the cached list of videos (favorites, thumbnails included)
 - `settings.json`: your settings

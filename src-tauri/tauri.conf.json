@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Media Library for VLC",
+  "productName": "Playshelf",
   "version": "2.0.0",
-  "identifier": "com.vlc-media-library.app",
+  "identifier": "com.bitghost21.playshelf",
   "build": {
     "frontendDist": "../src"
   },
@@ -11,7 +11,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "Media Library for VLC",
+        "title": "Playshelf",
         "url": "index.html",
         "width": 1100,
         "height": 720,
@@ -32,6 +32,10 @@
   "bundle": {
     "active": true,
     "targets": "all",
+    "publisher": "BitGhost21",
+    "copyright": "Copyright (c) 2026 BitGhost21. MIT License.",
+    "category": "Video",
+    "shortDescription": "A clean video library that launches VLC for playback",
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

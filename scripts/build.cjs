@@ -6,7 +6,7 @@ const cargoBin = path.join(os.homedir(), '.cargo', 'bin');
 const env = {
   ...process.env,
   PATH: `${cargoBin}${path.delimiter}${process.env.PATH || ''}`,
-  CARGO_TARGET_DIR: path.join(os.homedir(), '.cargo', 'target', 'vlc-media-library')
+  CARGO_TARGET_DIR: path.join(os.homedir(), '.cargo', 'target', 'playshelf')
 };
 
 const child = spawn('npx tauri build', {

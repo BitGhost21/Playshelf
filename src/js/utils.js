@@ -1,5 +1,5 @@
 // ============================================
-// Media Library for VLC — Shared Helpers
+// Playshelf — Shared Helpers
 // ============================================
 //
 // Small helpers used by app.js, library.js and settings.js.

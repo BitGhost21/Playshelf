@@ -1,5 +1,5 @@
 // ============================================
-// Media Library for VLC — Persistence Module
+// Playshelf — Persistence Module
 // ============================================
 //
 // Reads and writes library.json and settings.json to the app's

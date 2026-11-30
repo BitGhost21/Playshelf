@@ -1,5 +1,5 @@
 // ============================================
-// Media Library for VLC — Video Metadata Extraction
+// Playshelf — Video Metadata Extraction
 // ============================================
 //
 // Reads a video's resolution and length from its container headers

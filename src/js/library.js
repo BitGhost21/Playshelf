@@ -1,5 +1,5 @@
 // ============================================
-// Media Library for VLC — Library Rendering Module
+// Playshelf — Library Rendering Module
 // ============================================
 
 /**

@@ -1,4 +1,4 @@
-# AGENTS.md — Media Library for VLC
+# AGENTS.md — Playshelf
 
 ## Project Overview
 
@@ -115,8 +115,11 @@ third-party tool. Match VLC's established visual language:
   `src-tauri/icons/app-icon.svg` (regenerate all sizes with
   `npx tauri icon src-tauri/icons/app-icon.svg`), and `src/assets/logo.svg`
   is the in-app copy. Keep "Not affiliated with VideoLAN" in the About line.
-- **Name**: "Media Library for VLC" is a working name — a final name is
-  still to be decided before public release.
+- **Name**: the app is called **Playshelf** (bundle identifier
+  `com.bitghost21.playshelf`). "VLC" stays out of the name itself; it only
+  appears as the quieter "for VLC" suffix in the header and in the tagline
+  "A video library for VLC". Changing the identifier moves the user's data
+  folder, so don't change it again without a migration.
 
 ## VLC Detection & Missing-VLC Handling
 

@@ -1,5 +1,5 @@
 [package]
-name = "vlc-media-library"
+name = "playshelf"
 version = "2.0.0"
 edition = "2021"
 description = "A clean video library that launches VLC for playback"

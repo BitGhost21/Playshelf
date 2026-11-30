@@ -1,5 +1,5 @@
 // ============================================
-// Media Library for VLC — Tauri Commands
+// Playshelf — Tauri Commands
 // ============================================
 //
 // Each function here is a single-purpose Tauri command exposed to

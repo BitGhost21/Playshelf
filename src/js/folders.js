@@ -1,5 +1,5 @@
 // ============================================
-// Media Library for VLC — Folder Helpers
+// Playshelf — Folder Helpers
 // ============================================
 //
 // Pure functions (no DOM, no Tauri) that turn a flat list of videos into

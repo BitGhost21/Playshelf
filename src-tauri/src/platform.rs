@@ -1,5 +1,5 @@
 // ============================================
-// Media Library for VLC — Platform-Specific Logic
+// Playshelf — Platform-Specific Logic
 // ============================================
 //
 // Isolates all OS-specific behavior: VLC detection, VLC subprocess

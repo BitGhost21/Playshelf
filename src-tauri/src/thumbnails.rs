@@ -1,5 +1,5 @@
 // ============================================
-// Media Library for VLC — Thumbnail Generation
+// Playshelf — Thumbnail Generation
 // ============================================
 //
 // Uses VLC's built-in headless scene filter to extract a single

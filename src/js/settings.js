@@ -1,5 +1,5 @@
 // ============================================
-// Media Library for VLC — Settings Module
+// Playshelf — Settings Module
 // ============================================
 
 /**
