@@ -13,9 +13,16 @@ $name    = 'Playshelf'
 $tagline = 'A video library for VLC'
 $orange  = [System.Drawing.Color]::FromArgb(255, 136, 0)
 
+# Images are drawn at 2x the installer's base size. The installers are
+# DPI-aware and fit the bitmap to the panel, so at 125%/150% display scaling
+# Windows shrinks a sharp image instead of blowing up a small, blocky one.
+$scale = 2
+
+# $w/$h are the base (100%) size; everything is drawn in base coordinates.
 function New-Canvas([int]$w, [int]$h) {
-    $bmp = New-Object System.Drawing.Bitmap $w, $h, ([System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
+    $bmp = New-Object System.Drawing.Bitmap ($w * $scale), ($h * $scale), ([System.Drawing.Imaging.PixelFormat]::Format24bppRgb)
     $g = [System.Drawing.Graphics]::FromImage($bmp)
+    $g.ScaleTransform($scale, $scale)
     $g.SmoothingMode     = 'AntiAlias'
     $g.InterpolationMode = 'HighQualityBicubic'
     $g.TextRenderingHint = 'AntiAliasGridFit'
