@@ -14,6 +14,8 @@ Built with [Tauri 2](https://tauri.app) (Rust) and plain HTML/CSS/JavaScript.
 
 1. Install [VLC media player](https://www.videolan.org/vlc/) if you don't have it.
 2. Download Playshelf from **[getplayshelf.pages.dev](https://getplayshelf.pages.dev)**.
+   You can also get it from [GitHub Releases](https://github.com/BitGhost21/Playshelf/releases/latest)
+   (`Playshelf_x.y.z_x64-setup.exe`).
 3. Run it. Windows may show *"Windows protected your PC"* because the app isn't
    code-signed yet: click **More info → Run anyway**.
 
